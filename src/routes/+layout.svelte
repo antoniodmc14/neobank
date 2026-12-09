@@ -16,4 +16,49 @@
 	/>
 </svelte:head>
 
-{@render children()}
+<div class="viewport-gate">
+	<p class="viewport-gate-message">This project can only be viewed on desktop for now ;)</p>
+	<div class="viewport-gate-app">
+		{@render children()}
+	</div>
+</div>
+
+<style>
+	.viewport-gate-message {
+		display: none;
+		box-sizing: border-box;
+		min-height: 100dvh;
+		margin: 0;
+		align-items: center;
+		justify-content: center;
+		padding: 24px;
+		background: #101010;
+		color: #f3f3f3;
+		font-family: 'Founders Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+		font-size: 16px;
+		font-weight: 400;
+		letter-spacing: 0.01em;
+		line-height: 1.4;
+		text-align: center;
+	}
+
+	@media (max-width: 519px) {
+		.viewport-gate-message {
+			display: flex;
+		}
+
+		.viewport-gate-app {
+			display: none;
+		}
+	}
+
+	@media (min-width: 520px) {
+		.viewport-gate-message {
+			display: none;
+		}
+
+		.viewport-gate-app {
+			display: block;
+		}
+	}
+</style>
