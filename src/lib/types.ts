@@ -39,7 +39,8 @@ export type Overlay =
 	| { kind: 'add' | 'withdraw' | 'swap' | 'topup' | 'rent' | 'limits' | 'notifications' | 'settings' | 'details' | 'apple' | 'favourites' }
 	| { kind: 'buy'; symbol: AssetSymbol }
 	| { kind: 'receipt'; id: string }
-	| { kind: 'holding'; symbol: AssetSymbol };
+	/** `portfolio` = opened from a held position in Wallet; omitted/`market` = general market list. */
+	| { kind: 'holding'; symbol: AssetSymbol; source?: 'market' | 'portfolio' };
 
 export interface AssetQuantity {
 	readonly numerator: bigint;

@@ -154,12 +154,24 @@
 			<h2>Portfolio</h2>
 			<span class="num">{reveal(formatBalanceMinor(portfolioMinor), $bank.hideBalances)}</span>
 		</div>
+		<div class="wallet-row wallet-cash">
+			<span class="wallet-asset">
+				<img src="/icons/euro_icon.svg" alt="" width="24" height="24" />
+			</span>
+			<span class="wallet-copy">
+				<span class="wallet-name">EUR</span>
+				<span class="wallet-code">Cash</span>
+			</span>
+			<span class="wallet-figures">
+				<span class="num">{reveal(formatAssetMinor($bank.cash.EUR), $bank.hideBalances)}</span>
+			</span>
+		</div>
 		{#each portfolio as asset (asset.symbol)}
 			{@const outcome = result(asset)}
 			<button
 				type="button"
 				class="wallet-row press"
-				onclick={() => bank.open({ kind: 'holding', symbol: asset.symbol })}
+				onclick={() => bank.open({ kind: 'holding', symbol: asset.symbol, source: 'portfolio' })}
 			>
 				<span class="wallet-asset">
 					<AssetIcon symbol={asset.symbol} size={24} />
@@ -176,18 +188,6 @@
 				</span>
 			</button>
 		{/each}
-		<div class="wallet-row">
-			<span class="wallet-asset">
-				<img src="/icons/euro_icon.svg" alt="" width="24" height="24" />
-			</span>
-			<span class="wallet-copy">
-				<span class="wallet-name">EUR</span>
-				<span class="wallet-code">Cash</span>
-			</span>
-			<span class="wallet-figures">
-				<span class="num">{reveal(formatAssetMinor($bank.cash.EUR), $bank.hideBalances)}</span>
-			</span>
-		</div>
 	</section>
 
 	<section class="wallet-section" aria-label="Recent activity">
@@ -475,6 +475,11 @@
 		color: #f3f3f3;
 		font: inherit;
 		text-align: left;
+	}
+
+	/* Available cash sits above the portfolio assets with clear separation. */
+	.wallet-cash {
+		margin-bottom: 20px;
 	}
 
 	.wallet-row img {

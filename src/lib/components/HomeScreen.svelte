@@ -98,7 +98,7 @@
 						draggable="false"
 					/>
 					{#if unread}
-						<span class="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#A9D4FF] ring-2 ring-[#0E1419]"></span>
+						<span class="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#A9D4FF] ring-2 ring-[#101010]"></span>
 					{/if}
 				</button>
 			</div>

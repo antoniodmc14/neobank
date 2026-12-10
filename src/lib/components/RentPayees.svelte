@@ -241,7 +241,7 @@
 	<div class="min-h-0 flex-1 overflow-y-auto scroll-none px-4 pt-4 pb-4">
 		{#if selected}
 			<h2 class="payee-heading payee-assets-heading">Select tokens to pay with</h2>
-			<section class="payee-card payee-assets" aria-label="Payment assets">
+			<section class="payee-card" aria-label="Payment assets">
 				{#each assets as asset (asset.id)}
 					<button
 						type="button"
@@ -255,6 +255,7 @@
 							<span class="payee-asset-amount">{asset.amount}</span>
 						</span>
 						<span class="payee-asset-euro num">{formatAsset(asset.euros)}</span>
+						<span class="payee-radio" aria-hidden="true"></span>
 					</button>
 				{/each}
 			</section>
@@ -463,7 +464,7 @@
 	}
 
 	.payee-heading {
-		margin: 18px 4px 8px;
+		margin: 22px 0 4px;
 		color: #a1a1aa;
 		font-size: 13px;
 		font-weight: 400;
@@ -471,42 +472,36 @@
 		letter-spacing: 0.01em;
 	}
 
+	/* Sections are open lists divided by dotted lines, like Wallet and the card sheets. */
 	.payee-card {
-		border-radius: 10px;
-		border: 1px solid rgba(49, 49, 49, 0.28);
-		background: #0e1419;
-	}
-
-	.payee-assets {
-		overflow: hidden;
+		border: 0;
+		background: transparent;
 	}
 
 	.payee-any {
 		display: flex;
 		width: 100%;
-		min-height: 44px;
+		min-height: 56px;
 		align-items: center;
 		gap: 12px;
-		padding: 8px 12px;
+		border: 0;
+		border-bottom: 1px dotted rgba(243, 243, 243, 0.22);
+		padding: 10px 0;
 		color: #f3f3f3;
 		text-align: left;
 	}
 
 	.payee-row {
 		display: flex;
-		min-height: 44px;
+		min-height: 56px;
 		align-items: center;
-		padding-left: 12px;
-	}
-
-	.payee-row + .payee-row {
-		border-top: 1px solid #262628;
+		border-bottom: 1px dotted rgba(243, 243, 243, 0.22);
 	}
 
 	.payee-main {
 		display: flex;
 		min-width: 0;
-		min-height: 44px;
+		min-height: 55px;
 		flex: 1;
 		align-items: center;
 		gap: 12px;
@@ -669,33 +664,38 @@
 	.payee-asset {
 		display: flex;
 		width: 100%;
-		min-height: 44px;
+		min-height: 56px;
 		align-items: center;
 		gap: 12px;
 		border: 0;
+		border-bottom: 1px dotted rgba(243, 243, 243, 0.22);
 		background: transparent;
-		padding: 8px 12px;
+		padding: 10px 0;
 		color: #f3f3f3;
 		text-align: left;
 	}
 
-	.payee-asset:first-child {
-		border-top-left-radius: 10px;
-		border-top-right-radius: 10px;
+	/* Selection: a small radio on the right instead of a filled row. */
+	.payee-radio {
+		display: block;
+		width: 16px;
+		height: 16px;
+		flex: none;
+		border-radius: 999px;
+		box-shadow: inset 0 0 0 1px #7b7b7b;
 	}
 
-	.payee-asset:last-child {
-		border-bottom-left-radius: 10px;
-		border-bottom-right-radius: 10px;
+	.payee-asset[aria-pressed='true'] .payee-radio {
+		background: radial-gradient(circle, #a9d4ff 0 4px, transparent 4.5px);
+		box-shadow: inset 0 0 0 1.5px #a9d4ff;
 	}
 
-	.payee-asset:hover,
-	.payee-asset[aria-pressed='true'] {
-		background: #2d2f35;
+	.payee-asset:focus-visible {
+		outline: 0;
 	}
 
-	.payee-asset + .payee-asset {
-		border-top: 1px solid #262628;
+	.payee-asset:focus-visible .payee-radio {
+		box-shadow: inset 0 0 0 1.5px #a9d4ff, 0 0 0 2px rgba(169, 212, 255, 0.35);
 	}
 
 	.payee-asset-copy {

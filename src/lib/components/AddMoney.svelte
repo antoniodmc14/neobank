@@ -68,8 +68,14 @@
 	const error = $derived(step.kind === 'summary' ? step.error : '');
 	let slideOrigin = 0;
 	let pointerStartX = 0;
+	/** Screen px per local CSS px when an ancestor applies `transform: scale(...)`. */
+	let slidePointerScale = 1;
 	let activePointer: number | null = null;
 	let resetFrame = 0;
+
+	function elementScaleX(el: HTMLElement) {
+		return el.clientWidth > 0 ? el.getBoundingClientRect().width / el.clientWidth : 1;
+	}
 
 	const methods = [
 		{
@@ -212,6 +218,7 @@
 		sliding = true;
 		pointerStartX = event.clientX;
 		slideOrigin = slideX;
+		slidePointerScale = elementScaleX(slideTrack);
 		try {
 			slideTrack.setPointerCapture(event.pointerId);
 		} catch {
@@ -221,7 +228,7 @@
 
 	function slideMove(event: PointerEvent) {
 		if (event.pointerId !== activePointer) return;
-		slideX = Math.max(0, Math.min(slideMax, slideOrigin + event.clientX - pointerStartX));
+		slideX = Math.max(0, Math.min(slideMax, slideOrigin + (event.clientX - pointerStartX) / slidePointerScale));
 	}
 
 	function endDrag() {
@@ -984,7 +991,7 @@
 		align-items: flex-start;
 		border: 1px solid rgba(49, 49, 49, 0.28);
 		border-radius: 10px;
-		background: #0e1419;
+		background: #101010;
 		padding: 16px 14px 14px;
 		color: #f3f3f3;
 		text-align: left;

@@ -131,6 +131,10 @@
 		settleSlot(slot);
 	}
 
+	function elementScaleY(el: HTMLElement) {
+		return el.clientHeight > 0 ? el.getBoundingClientRect().height / el.clientHeight : 1;
+	}
+
 	function pointerDown(event: PointerEvent) {
 		if (!wheel) return;
 		stopMotion();
@@ -147,15 +151,16 @@
 	}
 
 	function pointerMove(event: PointerEvent) {
-		if (!tracking) return;
+		if (!tracking || !wheel) return;
+		const scale = elementScaleY(wheel);
 		if (!moved) {
-			if (Math.abs(event.clientY - originY) < TAP) return;
+			if (Math.abs(event.clientY - originY) / scale < TAP) return;
 			moved = true;
-			shift(event.clientY - originY);
+			shift((event.clientY - originY) / scale);
 			pointerY = event.clientY;
 			return;
 		}
-		const dy = event.clientY - pointerY;
+		const dy = (event.clientY - pointerY) / scale;
 		pointerY = event.clientY;
 		shift(dy);
 	}
@@ -163,19 +168,20 @@
 	function pointerUp(event: PointerEvent) {
 		if (!tracking || !wheel) return;
 		tracking = false;
+		const scale = elementScaleY(wheel);
 		try {
 			if (wheel.hasPointerCapture(event.pointerId)) wheel.releasePointerCapture(event.pointerId);
 		} catch {
 			/* Capture was not held. */
 		}
-		const distance = Math.abs(event.clientY - originY);
+		const distance = Math.abs(event.clientY - originY) / scale;
 		if (distance < TAP && !moved) {
 			armClickBlock();
 			if (pressSlot !== null) settleSlot(pressSlot);
 			return;
 		}
-		if (!moved) shift(event.clientY - originY);
-		else if (event.clientY !== pointerY) shift(event.clientY - pointerY);
+		if (!moved) shift((event.clientY - originY) / scale);
+		else if (event.clientY !== pointerY) shift((event.clientY - pointerY) / scale);
 		armClickBlock();
 		animateBy(-offset);
 	}
@@ -583,7 +589,7 @@
 		min-height: 149px;
 		flex: 0 0 149px;
 		border: 0;
-		background: rgba(14, 20, 25, 0.42);
+		background: rgba(16, 16, 16, 0.42);
 		padding: 0;
 	}
 </style>

@@ -307,7 +307,7 @@
 		gap: 2px;
 		border: 1px solid rgba(49, 49, 49, 0.28);
 		border-radius: 8px;
-		background: #0e1419;
+		background: #101010;
 		padding: 0 8px 0 10px;
 		color: #f3f3f3;
 		font: inherit;
@@ -343,7 +343,7 @@
 		gap: 12px;
 		border: 1px solid rgba(49, 49, 49, 0.28);
 		border-radius: 10px;
-		background: #0e1419;
+		background: #101010;
 		padding: 14px 12px 14px 18px;
 	}
 
@@ -422,7 +422,7 @@
 		overflow: hidden;
 		border: 1px solid rgba(49, 49, 49, 0.28);
 		border-radius: 10px;
-		background: #0e1419;
+		background: #101010;
 	}
 
 	.swap-option {
@@ -447,7 +447,7 @@
 	}
 
 	.swap-option[aria-selected='true'] {
-		background: #2d2f35;
+		background: #2a2a2a;
 	}
 
 	.swap-flip {
@@ -558,7 +558,7 @@
 	}
 
 	.swap-percent[aria-pressed='true'] {
-		background: #2d2f35;
+		background: #2a2a2a;
 		color: #f3f3f3;
 	}
 

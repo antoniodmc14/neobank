@@ -1,22 +1,44 @@
 <script lang="ts">
 	import AssetIcon from '#lib/components/AssetIcon.svelte';
 	import PriceChart from '#lib/components/PriceChart.svelte';
-	import { formatAsset, formatChange, formatMove, reveal } from '#lib/format';
+	import { formatAsset, formatAssetMinor, formatChange, formatMove, formatMoveMinor, reveal } from '#lib/format';
 	import { formatPointTime, seriesFor, timeframes, type Timeframe } from '#lib/priceSeries';
-	import { major } from '#lib/money';
+	import { major, minor } from '#lib/money';
+	import { marketValueMinor, ownedUnits } from '#lib/positions';
 	import type { Holding } from '#lib/types';
 
 	let {
 		asset,
 		hidden,
+		held = false,
 		onclose,
-		onbuy
+		onbuy,
+		onsell
 	}: {
 		asset: Holding;
 		hidden: boolean;
+		/** True when opened from a held position in Wallet: shows investment metrics and Sell. */
+		held?: boolean;
 		onclose: () => void;
 		onbuy: () => void;
+		onsell: () => void;
 	} = $props();
+
+	const position = $derived(asset.position);
+	const heldUnits = $derived(ownedUnits(asset));
+	const investedMinor = $derived(position?.costBasisMinor ?? minor(0));
+	const averagePrice = $derived(heldUnits > 0 ? major(investedMinor) / heldUnits : 0);
+	const outcome = $derived.by(() => {
+		if (!position) return { delta: minor(0), percent: 0 };
+		const value = marketValueMinor(asset);
+		const delta = minor(value - position.costBasisMinor);
+		const base = position.returnBasis === 'market' ? value : position.costBasisMinor;
+		return { delta, percent: base === 0 ? 0 : (delta / base) * 100 };
+	});
+
+	function formatUnits(value: number) {
+		return new Intl.NumberFormat('de-DE', { maximumFractionDigits: 4 }).format(value);
+	}
 
 	const frameLabels: Record<Timeframe, string> = {
 		'1D': '1 D',
@@ -100,9 +122,36 @@
 			</button>
 		{/each}
 	</div>
-	<button type="button" class="holding-buy press" onclick={onbuy}>
-		Buy {asset.symbol}
-	</button>
+	{#if held && position}
+		<dl class="card-details holding-metrics" aria-label="Your position">
+			<div>
+				<dt>Holding</dt>
+				<dd class="home-asset-price num">{reveal(`${formatUnits(heldUnits)} ${asset.symbol}`, hidden)}</dd>
+			</div>
+			<div>
+				<dt>Invested</dt>
+				<dd class="home-asset-price num">{reveal(formatAssetMinor(investedMinor), hidden)}</dd>
+			</div>
+			<div>
+				<dt>Average buy price</dt>
+				<dd class="home-asset-price num">{reveal(formatAsset(averagePrice), hidden)}</dd>
+			</div>
+			<div class="is-last">
+				<dt>Profit / loss</dt>
+				<dd class="home-asset-price num" class:is-up={outcome.delta >= 0} class:is-down={outcome.delta < 0}>
+					{reveal(`${formatMoveMinor(outcome.delta)} · ${formatChange(outcome.percent)}`, hidden)}
+				</dd>
+			</div>
+		</dl>
+		<div class="sheet-actions">
+			<button type="button" class="sheet-done press" onclick={onbuy}>Buy</button>
+			<button type="button" class="sheet-done is-outline press" onclick={onsell}>Sell</button>
+		</div>
+	{:else}
+		<button type="button" class="sheet-done press" onclick={onbuy}>
+			Buy {asset.symbol}
+		</button>
+	{/if}
 </div>
 
 <style>
@@ -165,18 +214,20 @@
 		}
 	}
 
-	.holding-buy {
-		width: 100%;
-		height: 48px;
-		margin-top: 20px;
-		border: 0;
-		border-radius: 999px;
-		background: #f3f3f3;
-		color: #101010;
-		font: inherit;
-		font-size: 16px;
-		font-weight: 500;
-		font-synthesis: none;
-		letter-spacing: 0.01em;
+	.holding-metrics {
+		margin-top: 4px;
+	}
+
+	.holding-metrics > div {
+		min-height: 34px;
+		padding: 8px 0;
+	}
+
+	.holding-metrics dd.is-up {
+		color: #05ad61;
+	}
+
+	.holding-metrics dd.is-down {
+		color: #fb7185;
 	}
 </style>

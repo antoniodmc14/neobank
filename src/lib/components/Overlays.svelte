@@ -42,6 +42,10 @@
 	}
 </script>
 
+{#snippet handle(label: string)}
+	<button type="button" class="sheet-handle" aria-label={label} onclick={close}></button>
+{/snippet}
+
 {#if overlay?.kind === 'rent'}
 	<RentFlow onclose={close} />
 {:else if overlay?.kind === 'add' || overlay?.kind === 'withdraw' || overlay?.kind === 'buy'}
@@ -82,7 +86,7 @@
 {:else if overlay?.kind === 'limits'}
 	<Sheet onclose={close} label="Monthly limit" surface="#101010" framed={false}>
 		<div class="px-5 pb-7 pt-3">
-			<div class="mx-auto mb-5 h-1 w-10 rounded-full bg-[#F3F3F3]/20"></div>
+			{@render handle('Close monthly limit')}
 			<h2 class="cards-section-title">Monthly limit</h2>
 			<p class="limit-note">Drag to resize the card limit. The balance left updates live.</p>
 			<p class="limit-figure num">{reveal(formatLimitMinor($bank.monthlyLimitMinor), $bank.hideBalances)}</p>
@@ -124,7 +128,7 @@
 {:else if overlay?.kind === 'details'}
 	<Sheet onclose={close} label="Card details" surface="#101010" framed={false}>
 		<div class="px-5 pb-7 pt-3">
-			<div class="mx-auto mb-5 h-1 w-10 rounded-full bg-[#F3F3F3]/20"></div>
+			{@render handle('Close card details')}
 			<h2 class="cards-section-title">Card details</h2>
 			<p class="mt-1 text-[12px] leading-none tracking-[0.01em] text-[#A1A1AA]">{virtualCard.kind} · {virtualCard.network}</p>
 			<dl class="card-details">
@@ -155,12 +159,13 @@
 					<dd><span class="home-asset-symbol text-[#05AD61]">Active</span></dd>
 				</div>
 			</dl>
+			<button type="button" class="sheet-done press" onclick={close}>Done</button>
 		</div>
 	</Sheet>
 {:else if overlay?.kind === 'apple'}
 	<Sheet onclose={close} label="Apple Pay" surface="#101010" framed={false}>
 		<div class="px-5 pb-7 pt-3">
-			<div class="mx-auto mb-5 h-1 w-10 rounded-full bg-[#F3F3F3]/20"></div>
+			{@render handle('Close Apple Pay')}
 			<div class="apple-title">
 				<img src="/icons/apple_icon.svg" alt="" width="24" height="24" />
 				<h2 class="cards-section-title">Apple Pay</h2>
@@ -168,6 +173,7 @@
 			{#if $bank.applePay}
 				<p class="limit-note">NeoBank card ···· {virtualCard.number.slice(-4)} is on this iPhone.</p>
 				<p class="apple-status"><span class="home-asset-symbol text-[#05AD61]">Added to Apple Pay</span></p>
+				<button type="button" class="sheet-done press" onclick={close}>Done</button>
 			{:else}
 				<p class="limit-note">Add your virtual Mastercard and pay with a double click.</p>
 				<button type="button" class="sheet-done press" onclick={() => bank.addToApplePay()}>Add to Apple Pay</button>
@@ -177,7 +183,7 @@
 {:else if overlay?.kind === 'favourites'}
 	<Sheet onclose={close} label="Favourites" surface="#101010" framed={false}>
 		<div class="px-5 pb-7 pt-3">
-			<div class="mx-auto mb-5 h-1 w-10 rounded-full bg-[#F3F3F3]/20"></div>
+			{@render handle('Close favourites')}
 			<h2 class="cards-section-title">Favourites</h2>
 			<p class="limit-note">Merchants you pay most often.</p>
 			<div class="sheet-list">
@@ -237,8 +243,10 @@
 			<HoldingDetail
 				{asset}
 				hidden={$bank.hideBalances}
+				held={overlay.source === 'portfolio' && asset.position !== null}
 				onclose={close}
 				onbuy={() => bank.open({ kind: 'buy', symbol: asset.symbol })}
+				onsell={() => bank.open({ kind: 'swap' })}
 			/>
 		{/if}
 	</Sheet>

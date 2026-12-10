@@ -13,7 +13,7 @@
 </script>
 
 <nav
-	class="relative z-20 grid min-h-[calc(78px+env(safe-area-inset-bottom))] shrink-0 grid-cols-3 bg-[#0E1419] px-3 pt-2 pb-[max(16px,env(safe-area-inset-bottom))] md:h-[78px] md:min-h-[78px] md:pb-5"
+	class="relative z-20 grid min-h-[calc(78px+env(safe-area-inset-bottom))] shrink-0 grid-cols-3 bg-[#000000] px-3 pt-2 pb-[max(16px,env(safe-area-inset-bottom))] md:h-[78px] md:min-h-[78px] md:pb-5"
 	aria-label="Primary"
 >
 	{#each items as item (item.id)}

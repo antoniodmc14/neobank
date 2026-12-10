@@ -49,8 +49,14 @@
 	let slideMax = $state(0);
 	let slideOrigin = 0;
 	let pointerStartX = 0;
+	/** Screen px per local CSS px when an ancestor applies `transform: scale(...)`. */
+	let slidePointerScale = 1;
 	let activePointer: number | null = null;
 	let resetFrame = 0;
+
+	function elementScaleX(el: HTMLElement) {
+		return el.clientWidth > 0 ? el.getBoundingClientRect().width / el.clientWidth : 1;
+	}
 
 	const debit = $derived(step.kind === 'amount' || step.kind === 'frequency' ? debitFor(step.entry) : step.debit);
 	const token = $derived(rentAssetInfo[debit.asset]);
@@ -261,6 +267,7 @@
 		sliding = true;
 		pointerStartX = event.clientX;
 		slideOrigin = slideX;
+		slidePointerScale = elementScaleX(slideTrack);
 		try {
 			slideTrack.setPointerCapture(event.pointerId);
 		} catch {
@@ -270,7 +277,7 @@
 
 	function slideMove(event: PointerEvent) {
 		if (event.pointerId !== activePointer) return;
-		slideX = Math.max(0, Math.min(slideMax, slideOrigin + event.clientX - pointerStartX));
+		slideX = Math.max(0, Math.min(slideMax, slideOrigin + (event.clientX - pointerStartX) / slidePointerScale));
 	}
 
 	function endDrag() {
@@ -352,7 +359,7 @@
 
 <div
 	bind:this={panel}
-	class="pay absolute inset-x-0 top-0 bottom-[calc(78px+env(safe-area-inset-bottom))] z-30 flex flex-col overflow-hidden pt-[env(safe-area-inset-top)] text-[#F3F3F3] outline-none md:bottom-[78px] md:top-[47px] md:pt-0 {review || done ? 'bg-[#101010]' : 'bg-[#0E1419]'}"
+	class="pay absolute inset-x-0 top-0 bottom-[calc(78px+env(safe-area-inset-bottom))] z-30 flex flex-col overflow-hidden pt-[env(safe-area-inset-top)] text-[#F3F3F3] outline-none md:bottom-[78px] md:top-[47px] md:pt-0 bg-[#101010]"
 	role="dialog"
 	aria-modal="true"
 	aria-label="Pay amount"
@@ -986,7 +993,7 @@
 		transform: translateX(-50%);
 		border-radius: 10px;
 		border: 1px solid rgba(49, 49, 49, 0.28);
-		background: #0e1419;
+		background: #101010;
 	}
 
 	.pay-option {
@@ -1007,7 +1014,7 @@
 
 	.pay-option[aria-selected='true'],
 	.pay-option:hover {
-		background: #2d2f35;
+		background: #2a2a2a;
 	}
 
 	.pay-euro {
@@ -1222,7 +1229,7 @@
 	}
 
 	.pay-percent[aria-pressed='true'] {
-		background: #2d2f35;
+		background: #2a2a2a;
 		color: #f3f3f3;
 	}
 
@@ -1330,7 +1337,7 @@
 		overflow: hidden;
 		border: 1px solid rgba(49, 49, 49, 0.28);
 		border-radius: 10px;
-		background: #0e1419;
+		background: #101010;
 	}
 
 	.pay-summary-head {
@@ -1370,7 +1377,7 @@
 		height: 20px;
 		place-items: center;
 		border-radius: 999px;
-		background: #2e3b4c;
+		background: #2a2a2a;
 		padding: 0 8px;
 		color: #f3f3f3;
 		font-size: 13px;

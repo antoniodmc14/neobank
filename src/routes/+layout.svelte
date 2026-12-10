@@ -43,6 +43,10 @@
 	}
 
 	@media (max-width: 519px) {
+		.viewport-gate {
+			min-height: 100dvh;
+		}
+
 		.viewport-gate-message {
 			display: flex;
 		}
@@ -57,8 +61,15 @@
 			display: none;
 		}
 
+		/* Restore pre-wrapper height chain: body (100%) → app shell h-full / absolute sheets */
+		.viewport-gate {
+			height: 100%;
+			min-height: 100%;
+		}
+
+		/* Drop the extra box from layout so % heights and flex-1 match the old tree */
 		.viewport-gate-app {
-			display: block;
+			display: contents;
 		}
 	}
 </style>
