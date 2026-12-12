@@ -594,14 +594,15 @@
 		transform: translateY(4px);
 	}
 
+	/* Hit area tiles the grid exactly (27px key + 7px gap = 34px pitch): a taller zone would
+	   overlap the neighbouring row and the later key would steal taps on touch devices. */
 	.swap-key::before {
 		content: '';
 		position: absolute;
 		left: 0;
 		right: 0;
-		top: 50%;
-		height: 44px;
-		transform: translateY(-50%);
+		top: -3.5px;
+		bottom: -3.5px;
 	}
 
 	.swap-key img {

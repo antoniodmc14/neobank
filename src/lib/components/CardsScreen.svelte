@@ -14,7 +14,7 @@
 		{ kind: 'details', label: 'Details', src: '/icons/details_card.svg', width: 23, height: 19 },
 		{ kind: 'limits', label: 'Limits', src: '/icons/limits_card.svg', width: 19, height: 19 },
 		{ kind: 'apple', label: 'Apple Pay', src: '/icons/apple_card.svg', width: 20, height: 19 },
-		{ kind: 'favourites', label: 'Favourites', src: '/icons/favs_card.svg', width: 20, height: 19 }
+		{ kind: 'subscriptions', label: 'Subscriptions', src: '/icons/Subs_icon.svg', width: 19, height: 19 }
 	] as const;
 </script>
 
@@ -33,7 +33,6 @@
 					/>
 					<span class="metal-card-kind">Debit</span>
 				</div>
-				<span class="metal-chip" aria-hidden="true"></span>
 				<div class="metal-card-pan">
 					<p class="metal-card-number num">{virtualCard.number}</p>
 					<CopyButton value={virtualCard.numberRaw} label="card number" size={12} />

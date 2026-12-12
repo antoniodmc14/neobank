@@ -149,7 +149,11 @@ export function createInitialBank(nowMs: number): BankState {
 		hideBalances: false,
 		applePay: false,
 		rent: null,
-		favourites: ['netflix', 'nba'],
+		subscriptions: [
+			{ id: 'sub-nba', brand: 'nba', title: 'NBA League Pass', amountMinor: minor(1545), nextBilling: '22 Dec', active: true },
+			{ id: 'sub-hbo', brand: 'hbo', title: 'HBO MAX', amountMinor: minor(1099), nextBilling: '18 Dec', active: true },
+			{ id: 'sub-netflix', brand: 'netflix', title: 'Netflix', amountMinor: minor(1999), nextBilling: '17 Dec', active: true }
+		],
 		holdings: [
 			holding('NVDA', 'NVIDIA', 'stock', 12053, -5.72),
 			holding('BTC', 'Bitcoin', 'crypto', 4370651, 0.1, 1200000, 263400),

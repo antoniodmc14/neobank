@@ -35,8 +35,20 @@ export type BrandName =
 	| 'topup'
 	| 'rent';
 
+/** A recurring card payment the user can pause or resume. Display-only: never moves money. */
+export type Subscription = {
+	id: string;
+	brand: 'nba' | 'hbo' | 'netflix';
+	title: string;
+	/** Monthly price in euro minor units. */
+	amountMinor: Minor;
+	/** Human-readable next billing date, e.g. `22 Dec`. */
+	nextBilling: string;
+	active: boolean;
+};
+
 export type Overlay =
-	| { kind: 'add' | 'withdraw' | 'swap' | 'topup' | 'rent' | 'limits' | 'notifications' | 'settings' | 'details' | 'apple' | 'favourites' }
+	| { kind: 'add' | 'withdraw' | 'swap' | 'topup' | 'rent' | 'limits' | 'notifications' | 'settings' | 'details' | 'apple' | 'subscriptions' }
 	| { kind: 'buy'; symbol: AssetSymbol }
 	| { kind: 'receipt'; id: string }
 	/** `portfolio` = opened from a held position in Wallet; omitted/`market` = general market list. */
@@ -136,7 +148,7 @@ export interface BankState {
 	hideBalances: boolean;
 	applePay: boolean;
 	rent: RentPlan | null;
-	favourites: BrandName[];
+	subscriptions: Subscription[];
 	holdings: Holding[];
 	transactions: Transaction[];
 	notifications: NotificationItem[];
@@ -157,5 +169,5 @@ export type BankAction =
 	| { type: 'open'; overlay: Overlay }
 	| { type: 'close' | 'toggleReveal' | 'toggleHide' | 'markAllRead' | 'addToApplePay' }
 	| { type: 'setLimit'; limitMinor: Minor }
-	| { type: 'toggleFavourite'; brand: BrandName }
+	| { type: 'toggleSubscription'; id: string }
 	| { type: 'markRead'; id: string };

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import Heart from 'lucide-svelte/icons/heart';
 	import AmountSheet from '#lib/components/AmountSheet.svelte';
 	import AddMoney from '#lib/components/AddMoney.svelte';
 	import RentFlow from '#lib/components/RentFlow.svelte';
@@ -13,19 +12,13 @@
 	import Sheet from '#lib/components/Sheet.svelte';
 	import SpendBar from '#lib/components/SpendBar.svelte';
 	import { virtualCard } from '#lib/card';
-	import { formatLeftMinor, formatLimitMinor, formatTxnMinor, formatNotificationAge, formatTransactionDate, reveal } from '#lib/format';
-	import { merchantIconFor, type MerchantBrand } from '#lib/merchantIcons';
+	import { formatLeftMinor, formatLimitMinor, formatMonthlyMinor, formatTxnMinor, formatNotificationAge, formatTransactionDate, reveal } from '#lib/format';
+	import { merchantIconFor } from '#lib/merchantIcons';
 	import { major, minor, parseMinor } from '#lib/money';
 	import { bank } from '#lib/stores/bankStore';
 
-	const merchants: { brand: MerchantBrand; title: string }[] = [
-		{ brand: 'nba', title: 'NBA League Pass' },
-		{ brand: 'hbo', title: 'HBO MAX' },
-		{ brand: 'netflix', title: 'Netflix' },
-		{ brand: 'steam', title: 'Steam' }
-	];
-
 	const overlay = $derived($bank.overlay);
+	const monthlyTotal = $derived(minor($bank.subscriptions.reduce((sum, item) => item.active ? sum + item.amountMinor : sum, 0)));
 	const left = $derived(minor(Math.max(0, $bank.monthlyLimitMinor - $bank.cardSpentMinor)));
 	const limitProgress = $derived((($bank.monthlyLimitMinor - 25_000) / (500_000 - 25_000)) * 100);
 
@@ -180,22 +173,42 @@
 			{/if}
 		</div>
 	</Sheet>
-{:else if overlay?.kind === 'favourites'}
-	<Sheet onclose={close} label="Favourites" surface="#101010" framed={false}>
+{:else if overlay?.kind === 'subscriptions'}
+	<Sheet onclose={close} label="Subscriptions" surface="#101010" framed={false}>
 		<div class="px-5 pb-7 pt-3">
-			{@render handle('Close favourites')}
-			<h2 class="cards-section-title">Favourites</h2>
-			<p class="limit-note">Merchants you pay most often.</p>
-			<div class="sheet-list">
-				{#each merchants as merchant (merchant.brand)}
-					{@const saved = $bank.favourites.includes(merchant.brand)}
-					<button type="button" class="press" aria-pressed={saved} onclick={() => bank.toggleFavourite(merchant.brand)}>
-						<img src={merchantIconFor(merchant.brand)} alt="" width="24" height="24" />
-						<span class="home-asset-symbol">{merchant.title}</span>
-						<Heart size={18} fill={saved ? 'currentColor' : 'none'} class={saved ? 'text-[#FB7185]' : 'text-[#A1A1AA]'} />
-					</button>
-				{/each}
+			{@render handle('Close subscriptions')}
+			<h2 class="cards-section-title">Subscriptions</h2>
+			<p class="limit-note">Pause or resume your recurring card payments.</p>
+			<div class="subs-total">
+				<span>Monthly recurring</span>
+				<span class="num">{reveal(formatMonthlyMinor(monthlyTotal), $bank.hideBalances)}</span>
 			</div>
+			<ul class="subs-list">
+				{#each $bank.subscriptions as sub (sub.id)}
+					<li class="subs-row" class:is-paused={!sub.active}>
+						<img src={merchantIconFor(sub.brand)} alt="" width="24" height="24" />
+						<span class="subs-info">
+							<span class="home-asset-symbol">{sub.title}</span>
+							<span class="subs-meta">
+								<span class="num">{reveal(formatMonthlyMinor(sub.amountMinor), $bank.hideBalances)}</span>
+								<span aria-hidden="true">·</span>
+								<span>{sub.active ? `Next billing: ${sub.nextBilling}` : 'Paused'}</span>
+							</span>
+						</span>
+						<button
+							type="button"
+							role="switch"
+							class="subs-switch press"
+							aria-checked={sub.active}
+							aria-label={`${sub.title} ${sub.active ? 'active' : 'paused'}`}
+							onclick={() => bank.toggleSubscription(sub.id)}
+						>
+							<span class="subs-switch-knob"></span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+			<button type="button" class="sheet-done press" onclick={close}>Done</button>
 		</div>
 	</Sheet>
 {:else if overlay?.kind === 'receipt'}

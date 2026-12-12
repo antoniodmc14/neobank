@@ -2,7 +2,7 @@ import { writable } from 'svelte/store';
 import { createInitialBank } from '../bankFixtures.ts';
 import { transitionBank, type BankCommand } from '../bankTransition.ts';
 import type { Minor } from '../money.ts';
-import type { ActionResult, BrandName, Overlay, PaymentAction, Tab } from '../types.ts';
+import type { ActionResult, Overlay, PaymentAction, Tab } from '../types.ts';
 
 interface BankDependencies {
 	now: () => number;
@@ -37,7 +37,7 @@ export function createBank(deps: BankDependencies = browserDependencies) {
 		toggleReveal: () => dispatch({ type: 'toggleReveal' }),
 		toggleHide: () => dispatch({ type: 'toggleHide' }),
 		setLimit: (limitMinor: Minor) => dispatch({ type: 'setLimit', limitMinor }),
-		toggleFavourite: (brand: BrandName) => dispatch({ type: 'toggleFavourite', brand }),
+		toggleSubscription: (id: string) => dispatch({ type: 'toggleSubscription', id }),
 		markRead: (id: string) => dispatch({ type: 'markRead', id }),
 		markAllRead: () => dispatch({ type: 'markAllRead' }),
 		addToApplePay: () => dispatch({ type: 'addToApplePay' }),

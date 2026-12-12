@@ -181,11 +181,9 @@ export function transitionBank(state: BankState, action: BankCommand): Transitio
 			const clamped = Math.min(limitMaxMinor, Math.max(limitMinMinor, action.limitMinor));
 			return accepted({ ...state, monthlyLimitMinor: minor(Number(roundRatio(BigInt(clamped), 100n)) * 100) });
 		}
-		case 'toggleFavourite': return accepted({
+		case 'toggleSubscription': return accepted({
 			...state,
-			favourites: state.favourites.includes(action.brand)
-				? state.favourites.filter((brand) => brand !== action.brand)
-				: [...state.favourites, action.brand]
+			subscriptions: state.subscriptions.map((item) => item.id === action.id ? { ...item, active: !item.active } : item)
 		});
 		case 'markRead': return accepted({
 			...state,

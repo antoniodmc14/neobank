@@ -58,6 +58,7 @@ export const formatPowerMinor = (amount: Minor) => `${minorText(amount, true)} �
 export const formatAssetMinor = (amount: Minor) => `€ ${minorText(amount)}`;
 export const formatMoveMinor = (amount: Minor) => `${amount > 0 ? '+' : ''}${formatBalanceMinor(amount)}`;
 export const formatSpentMinor = (amount: Minor) => `€ ${minorText(amount, true)}`;
+export const formatMonthlyMinor = (amount: Minor) => `€${minorText(amount, true)} / mo`;
 export const formatTxnMinor = (amount: Minor) => formatSpentMinor(minor(Math.abs(amount)));
 export const formatLimitMinor = (amount: Minor) => `€${wholeEuro.format(roundRatio(BigInt(amount), 100n))}`;
 export const formatLeftMinor = (amount: Minor) => `€${roundRatio(BigInt(Math.max(0, amount)), 100n)}`;
