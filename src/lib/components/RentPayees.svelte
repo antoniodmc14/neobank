@@ -1,12 +1,19 @@
 <script lang="ts">
 	import Check from 'lucide-svelte/icons/check';
+	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
 	import Copy from 'lucide-svelte/icons/copy';
+	import { dialogFocus } from '#lib/focusTrap';
 	import { formatAsset } from '#lib/format';
 	import { rentAssets, rentBalance, rentRate } from '#lib/rentFunding';
 	import { bank } from '#lib/stores/bankStore';
 	import type { PayDraft, RentAsset, RentPayee } from '#lib/types';
 
-	let { onchoose }: { onchoose: (draft: PayDraft) => void } = $props();
+	let { onchoose, onclose }: { onchoose: (draft: PayDraft) => void; onclose: () => void } = $props();
+	let panel = $state<HTMLDivElement | null>(null);
+
+	$effect(() => {
+		panel?.focus();
+	});
 
 	type PayeeIcon = 'bank' | 'mail' | 'any';
 
@@ -190,15 +197,23 @@
 </script>
 
 <div
+	bind:this={panel}
+	use:dialogFocus
 	class="absolute inset-x-0 top-0 bottom-[calc(78px+env(safe-area-inset-bottom))] z-30 flex flex-col overflow-hidden bg-[#101010] pt-[env(safe-area-inset-top)] text-[#F3F3F3] outline-none md:bottom-[78px] md:top-[47px] md:pt-0"
 	role="dialog"
 	aria-modal="true"
 	aria-label="Pay"
 	tabindex="-1"
 >
-	<header class="flex shrink-0 flex-col items-center px-4 pt-3 pb-2">
-		<img src="/icons/Full_Logo.svg" alt="NeoBank" width="72" height="20" class="block h-5 w-auto" draggable="false" />
-		<span class="mt-1.5 h-px w-7 bg-[#F3F3F3]/70" aria-hidden="true"></span>
+	<header class="payee-top">
+		<button type="button" class="payee-back press" aria-label="Close" onclick={onclose}>
+			<ChevronLeft size={22} strokeWidth={1.75} />
+		</button>
+		<div class="payee-brand">
+			<img src="/icons/Full_Logo.svg" alt="NeoBank" width="72" height="20" class="block h-5 w-auto" draggable="false" />
+			<span class="payee-brand-rule" aria-hidden="true"></span>
+		</div>
+		<span aria-hidden="true"></span>
 	</header>
 
 	<form
@@ -324,7 +339,7 @@
 			onclick={() => copy(item)}
 		>
 			{#if copiedId === item.id}
-				<Check size={16} strokeWidth={2.4} class="text-[#22C55E]" />
+				<Check size={16} strokeWidth={2.4} class="text-[#05AD61]" />
 			{:else}
 				<Copy size={15} strokeWidth={1.75} />
 			{/if}
@@ -346,6 +361,38 @@
 {/snippet}
 
 <style>
+	.payee-top {
+		display: grid;
+		grid-template-columns: 44px minmax(0, 1fr) 44px;
+		align-items: center;
+		padding: 4px 8px 8px;
+	}
+
+	.payee-back {
+		display: grid;
+		width: 44px;
+		height: 44px;
+		place-items: center;
+		border: 0;
+		background: transparent;
+		padding: 0;
+		color: #f3f3f3;
+	}
+
+	.payee-brand {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.payee-brand-rule {
+		display: block;
+		width: 28px;
+		height: 1px;
+		margin-top: 6px;
+		background: rgba(243, 243, 243, 0.7);
+	}
+
 	.payee-to {
 		display: flex;
 		height: 35px;

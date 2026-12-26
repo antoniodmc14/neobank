@@ -13,7 +13,6 @@ import { createBank } from '../src/lib/stores/bankStore.ts';
 const nowMs = Date.UTC(2026, 11, 8, 12);
 const context = { nowMs, transactionId: 'tx-new', notificationId: 'notice-new', reference: 'NB-123456' };
 const payee = { id: 'rent-guy', name: 'Rent Guy', icon: 'bank', destination: '5538', mask: '••••', digits: '5538' };
-const monthly = { repeat: true, frequency: 'monthly', day: 15 };
 const business = (state, payment) => transitionBank(state, { type: 'confirm', payment, context });
 const getHolding = (state, symbol) => state.holdings.find((holding) => holding.symbol === symbol);
 
@@ -92,19 +91,20 @@ test('buy posts the exact lot, leaves the quote unchanged, and conserves cash pl
 	assert.equal(next.holdings.reduce((sum, item) => sum + marketValueMinor(item), next.cash.EUR), initialValue);
 });
 
-test('rent charges only the chosen asset and saves the payee and monthly day', () => {
+test('rent charges only the chosen asset and saves the payee', () => {
 	const assets = ['EUR', 'USD', 'USDC', 'USDT'];
 	for (const asset of assets) {
 		const seed = createInitialBank(nowMs);
 		const debit = rentDebit(asset, minor(1250));
-		const { state, result } = business(seed, { kind: 'rent', payment: { debit, payee, schedule: monthly, expiresAt: nowMs + 1 } });
+		const { state, result } = business(seed, { kind: 'rent', payment: { debit, payee } });
 		assert.equal(result.ok, true, asset);
 		for (const other of assets) {
 			assert.equal(rentAvailableMinor(state, other), rentAvailableMinor(seed, other) - (other === asset ? 1250 : 0));
 		}
-		assert.deepEqual(state.rent, { debit, payee, schedule: monthly });
+		assert.deepEqual(state.rent, { debit, payee });
 		assert.deepEqual(state.transactions[0].rent, state.rent);
 		assert.equal(state.transactions[0].amountMinor, asset === 'EUR' ? 1250 : 1156);
+		assert.equal(state.spendingPowerMinor, seed.spendingPowerMinor - (asset === 'EUR' ? 1250 : 1156));
 		if (asset === 'USDC' || asset === 'USDT') {
 			const before = getHolding(seed, asset);
 			const after = getHolding(state, asset);
@@ -114,21 +114,14 @@ test('rent charges only the chosen asset and saves the payee and monthly day', (
 	}
 });
 
-test('rent rejects expired quotes, invalid schedule days and insufficient funding without posting', () => {
+test('rent rejects insufficient funding without posting', () => {
 	const state = createInitialBank(nowMs);
-	const debit = rentDebit('USDC', minor(500));
-	const payment = { debit, payee, schedule: monthly, expiresAt: nowMs + 100 };
-	for (const [patch, error] of [
-		[{ expiresAt: nowMs }, 'Quote expired. Refresh to pay.'],
-		[{ schedule: { ...monthly, day: 32 } }, 'Select a valid payment schedule'],
-		[{ debit: rentDebit('USDC', minor(rentAvailableMinor(state, 'USDC') + 1)) }, 'Insufficient USDC balance']
-	]) {
-		const attempted = business(state, { kind: 'rent', payment: { ...payment, ...patch } });
-		assert.equal(attempted.state, state);
-		assert.deepEqual(attempted.result, { ok: false, error });
-	}
+	const debit = rentDebit('USDC', minor(rentAvailableMinor(state, 'USDC') + 1));
+	const attempted = business(state, { kind: 'rent', payment: { debit, payee } });
+	assert.equal(attempted.state, state);
+	assert.deepEqual(attempted.result, { ok: false, error: 'Insufficient USDC balance' });
 	const drain = rentDebit('USDC', rentAvailableMinor(state, 'USDC'));
-	const settled = business(state, { kind: 'rent', payment: { ...payment, debit: drain, schedule: { repeat: false } } });
+	const settled = business(state, { kind: 'rent', payment: { debit: drain, payee } });
 	assert.equal(settled.result.ok, true);
 	assert.equal(getHolding(settled.state, 'USDC').position, null);
 });

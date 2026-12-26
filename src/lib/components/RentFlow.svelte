@@ -9,7 +9,7 @@
 </script>
 
 {#if step.kind === 'payees'}
-	<RentPayees onchoose={(draft) => (step = { kind: 'amount', draft })} />
+	<RentPayees {onclose} onchoose={(draft) => (step = { kind: 'amount', draft })} />
 {:else}
 	<RentSheet {onclose} draft={step.draft} onback={() => (step = { kind: 'payees' })} />
 {/if}

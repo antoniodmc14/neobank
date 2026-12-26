@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
+	import { activeDialog, getFocusable, trapTab } from '#lib/focusTrap';
+	import { motionDuration } from '#lib/motion';
 	import BottomNav from '#lib/components/BottomNav.svelte';
 	import CardsScreen from '#lib/components/CardsScreen.svelte';
 	import HomeScreen from '#lib/components/HomeScreen.svelte';
@@ -17,6 +19,13 @@
 
 	let phoneScale = $state(1);
 	let desktop = $state(false);
+	let fadeMs = $state(140);
+	let phone = $state<HTMLDivElement | null>(null);
+	const overlayOpen = $derived($bank.overlay !== null);
+	let lastTrigger: HTMLElement | null = null;
+	let restoreFocus: HTMLElement | null = null;
+	let overlayWasOpen = false;
+	let homeMarket = $state<'all' | 'tradfi' | 'crypto' | 'winners'>('all');
 
 	function updatePhoneScale() {
 		desktop = window.matchMedia('(min-width: 520px)').matches;
@@ -31,6 +40,12 @@
 	}
 
 	$effect(() => {
+		const syncMotion = () => {
+			fadeMs = motionDuration(140);
+		};
+		syncMotion();
+		const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+		motion.addEventListener('change', syncMotion);
 		updatePhoneScale();
 		const mq = window.matchMedia('(min-width: 520px)');
 		window.addEventListener('resize', updatePhoneScale);
@@ -40,11 +55,60 @@
 			window.removeEventListener('resize', updatePhoneScale);
 			window.visualViewport?.removeEventListener('resize', updatePhoneScale);
 			mq.removeEventListener('change', updatePhoneScale);
+			motion.removeEventListener('change', syncMotion);
 		};
 	});
 
+	function rememberTrigger(target: EventTarget | null) {
+		if ($bank.overlay || !(target instanceof Element)) return;
+		const trigger = target.closest(
+			'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+		);
+		if (trigger instanceof HTMLElement) lastTrigger = trigger;
+		else if (target instanceof HTMLElement && target !== document.body) lastTrigger = target;
+	}
+
+	function onfocusin(event: FocusEvent) {
+		rememberTrigger(event.target);
+	}
+
+	$effect(() => {
+		const node = phone;
+		if (!node) return;
+		const onPointerDown = (event: PointerEvent) => rememberTrigger(event.target);
+		node.addEventListener('pointerdown', onPointerDown);
+		return () => node.removeEventListener('pointerdown', onPointerDown);
+	});
+
+	$effect(() => {
+		const open = overlayOpen;
+		if (open && !overlayWasOpen) {
+			restoreFocus = lastTrigger;
+		}
+		if (!open && overlayWasOpen) {
+			const target = restoreFocus;
+			restoreFocus = null;
+			queueMicrotask(() => {
+				if (target?.isConnected) target.focus({ preventScroll: true });
+			});
+		}
+		overlayWasOpen = open;
+	});
+
 	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape' && $bank.overlay) bank.close();
+		if (event.key === 'Escape' && $bank.overlay) {
+			bank.close();
+			return;
+		}
+		if (event.key !== 'Tab' || !$bank.overlay) return;
+		const dialog = phone ? activeDialog(phone) : activeDialog();
+		if (!dialog) return;
+		trapTab(dialog, event);
+		if (!dialog.contains(document.activeElement)) {
+			event.preventDefault();
+			const items = getFocusable(dialog);
+			(event.shiftKey ? items.at(-1) : items[0] ?? dialog)?.focus();
+		}
 	}
 </script>
 
@@ -68,34 +132,40 @@
 			<span class="absolute -left-[3px] top-[228px] hidden h-12 w-[3px] rounded-l-sm bg-[#2a2a2a] md:block" aria-hidden="true"></span>
 			<span class="absolute -right-[3px] top-[188px] hidden h-16 w-[3px] rounded-r-sm bg-[#2a2a2a] md:block" aria-hidden="true"></span>
 
-			<div class="relative flex h-full min-h-0 flex-col overflow-hidden bg-[#101010] text-[#F3F3F3] md:rounded-[38px]">
+			<div
+				bind:this={phone}
+				class="relative flex h-full min-h-0 flex-col overflow-hidden bg-[#101010] text-[#F3F3F3] md:rounded-[38px]"
+				onfocusin={onfocusin}
+			>
 				<span
 					class="absolute left-1/2 top-0 z-30 hidden h-[30px] w-[126px] -translate-x-1/2 rounded-b-[18px] bg-[#000000] md:block"
 					aria-hidden="true"
 				></span>
-				<div class="hidden md:block">
-					<StatusBar />
-				</div>
-				<div class="relative min-h-0 flex-1 overflow-hidden">
-					{#key $bank.tab}
-						<div
-							class="absolute inset-0 flex flex-col max-md:pt-[env(safe-area-inset-top)]"
-							in:fade={{ duration: 140 }}
-							out:fade={{ duration: 140 }}
-						>
-							<div class="h-0 min-h-0 flex-1">
-								{#if $bank.tab === 'home'}
-									<HomeScreen />
-								{:else if $bank.tab === 'cards'}
-									<CardsScreen />
-								{:else}
-									<WalletScreen />
-								{/if}
+				<div class="flex min-h-0 flex-1 flex-col" inert={overlayOpen}>
+					<div class="hidden md:block">
+						<StatusBar />
+					</div>
+					<div class="relative min-h-0 flex-1 overflow-hidden">
+						{#key $bank.tab}
+							<div
+								class="absolute inset-0 flex flex-col max-md:pt-[env(safe-area-inset-top)]"
+								in:fade={{ duration: fadeMs }}
+								out:fade={{ duration: fadeMs }}
+							>
+								<div class="h-0 min-h-0 flex-1">
+									{#if $bank.tab === 'home'}
+										<HomeScreen bind:market={homeMarket} />
+									{:else if $bank.tab === 'cards'}
+										<CardsScreen />
+									{:else}
+										<WalletScreen />
+									{/if}
+								</div>
 							</div>
-						</div>
-					{/key}
+						{/key}
+					</div>
+					<BottomNav />
 				</div>
-				<BottomNav />
 				<Overlays />
 			</div>
 		</div>

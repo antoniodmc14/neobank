@@ -3,6 +3,7 @@
 	import ChevronDown from 'lucide-svelte/icons/chevron-down';
 	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
 	import AssetIcon from '#lib/components/AssetIcon.svelte';
+	import { dialogFocus } from '#lib/focusTrap';
 	import { major, parseMinor } from '#lib/money';
 	import { ownedUnits } from '#lib/positions';
 	import { bank } from '#lib/stores/bankStore';
@@ -115,6 +116,7 @@
 
 <div
 	bind:this={panel}
+	use:dialogFocus
 	class="swap absolute inset-x-0 top-0 bottom-[calc(78px+env(safe-area-inset-bottom))] z-30 flex flex-col overflow-hidden bg-[#101010] pt-[env(safe-area-inset-top)] text-[#F3F3F3] outline-none md:bottom-[78px] md:top-[47px] md:pt-0"
 	role="dialog"
 	aria-modal="true"
@@ -238,17 +240,17 @@
 		</div>
 	</div>
 
-	<div class="swap-keys">
+	<div class="keypad">
 		{#each keys as key (key)}
-			<button type="button" class="swap-key press" onclick={() => push(key)}>
-				<span class="swap-key-label">{key}</span>
+			<button type="button" class="keypad-key key-face" onclick={() => push(key)}>
+				<span class="keypad-key-label">{key}</span>
 			</button>
 		{/each}
 		<span aria-hidden="true"></span>
-		<button type="button" class="swap-key press" onclick={() => push('0')}>
-			<span class="swap-key-label">0</span>
+		<button type="button" class="keypad-key key-face" onclick={() => push('0')}>
+			<span class="keypad-key-label">0</span>
 		</button>
-		<button type="button" class="swap-key press" aria-label="Delete" onclick={erase}>
+		<button type="button" class="keypad-key key-face" aria-label="Delete" onclick={erase}>
 			<img src="/icons/borrar_icon.svg" alt="" width="26" height="20" draggable="false" />
 		</button>
 	</div>
@@ -532,8 +534,9 @@
 		flex: 1;
 		border: 0;
 		border-radius: 999px;
-		background: #f3f3f3;
-		color: #101010;
+		background: #101010;
+		box-shadow: inset 0 0 0 1px #7b7b7b;
+		color: #c8c8c8;
 		font: inherit;
 		font-size: 11px;
 		font-weight: 400;
@@ -558,57 +561,17 @@
 	}
 
 	.swap-percent[aria-pressed='true'] {
-		background: #2a2a2a;
-		color: #f3f3f3;
-	}
-
-	.swap-keys {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 7px;
-		width: 100%;
-		flex: none;
-		padding: 4px 16px 16px;
-	}
-
-	.swap-key {
-		position: relative;
-		display: flex;
-		height: 27px;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		border: 0;
-		border-radius: 5px;
 		background: #f3f3f3;
 		color: #101010;
-		font: inherit;
-		font-size: 19px;
-		letter-spacing: 0.01em;
-		line-height: 1;
+		box-shadow: none;
 	}
 
-	.swap-key-label {
-		display: block;
-		line-height: 1;
-		transform: translateY(4px);
-	}
-
-	/* Hit area tiles the grid exactly (27px key + 7px gap = 34px pitch): a taller zone would
-	   overlap the neighbouring row and the later key would steal taps on touch devices. */
-	.swap-key::before {
-		content: '';
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: -3.5px;
-		bottom: -3.5px;
-	}
-
-	.swap-key img {
-		display: block;
-		width: 26px;
-		height: 20px;
+	@media (hover: hover) {
+		.swap-percent:hover {
+			background: #f3f3f3;
+			color: #101010;
+			box-shadow: none;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {

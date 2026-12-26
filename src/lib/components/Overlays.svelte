@@ -65,7 +65,7 @@
 						class="flex w-full gap-3 py-3 text-left"
 						onclick={() => bank.markRead(item.id)}
 					>
-						<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {item.unread ? 'bg-[#22C55E]' : 'bg-[#F3F3F3]/15'}"></span>
+						<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full {item.unread ? 'bg-[#05AD61]' : 'bg-[#F3F3F3]/15'}"></span>
 						<span>
 							<span class="block text-[14px]">{item.title}</span>
 							<span class="mt-0.5 block text-[12px] leading-snug text-[#A1A1AA]">{item.body}</span>
@@ -74,6 +74,8 @@
 					</button>
 				{/each}
 			</div>
+			<!-- Top-anchored sheet: the grab handle sits on the bottom edge. -->
+			<button type="button" class="sheet-handle sheet-handle-bottom" aria-label="Close notifications" onclick={close}></button>
 		</div>
 	</Sheet>
 {:else if overlay?.kind === 'limits'}
@@ -215,7 +217,7 @@
 	{@const tx = $bank.transactions.find((item) => item.id === overlay.id)}
 	<Sheet onclose={close} label="Receipt" surface="#101010">
 		<div class="px-5 pb-7 pt-3">
-			<div class="mx-auto mb-4 h-1 w-10 rounded-full bg-[#F3F3F3]/20"></div>
+			{@render handle('Close receipt')}
 			{#if tx}
 				{@const asset = assetSymbolFromBrand(tx.brand)}
 				{@const merchantIcon = merchantIconFor(tx.brand)}

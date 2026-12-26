@@ -8,6 +8,7 @@
 	import Moon from 'lucide-svelte/icons/moon';
 	import Type from 'lucide-svelte/icons/type';
 	import Vibrate from 'lucide-svelte/icons/vibrate';
+	import { dialogFocus } from '#lib/focusTrap';
 	import { bank } from '#lib/stores/bankStore';
 
 	let { onclose }: { onclose: () => void } = $props();
@@ -22,6 +23,7 @@
 
 <div
 	bind:this={panel}
+	use:dialogFocus
 	class="pref absolute inset-x-0 top-0 bottom-[calc(78px+env(safe-area-inset-bottom))] z-30 flex flex-col overflow-hidden bg-[#101010] pt-[env(safe-area-inset-top)] text-[#F3F3F3] outline-none md:bottom-[78px] md:top-[47px] md:pt-0"
 	role="dialog"
 	aria-modal="true"

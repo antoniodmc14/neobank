@@ -10,6 +10,7 @@
 	import { major, minor, type Minor } from '#lib/money';
 	import { marketValueMinor } from '#lib/positions';
 	import { formatPointTime, seriesFor, type Timeframe } from '#lib/priceSeries';
+	import { cashEuroMinor, rentBalance } from '#lib/rentFunding';
 	import { bank } from '#lib/stores/bankStore';
 	import type { AssetSymbol, Holding } from '#lib/types';
 
@@ -34,13 +35,15 @@
 		$bank.holdings.filter((asset) => asset.position !== null)
 			.sort((a, b) => rank(a.symbol) - rank(b.symbol))
 	);
-	const portfolioMinor = $derived(minor(portfolio.reduce<number>((sum, item) => sum + marketValueMinor(item), $bank.cash.EUR)));
+	const cashMinor = $derived(cashEuroMinor($bank));
+	const usdEuroMinor = $derived(minor(cashMinor - $bank.cash.EUR));
+	const portfolioMinor = $derived(minor(portfolio.reduce<number>((sum, item) => sum + marketValueMinor(item), cashMinor)));
 	const portfolioValue = $derived(major(portfolioMinor));
 	const netWorth = $derived(portfolioValue);
 	const selected = $derived(frames.find((item) => item.id === frame) ?? frames[2]);
 
 	const points = $derived(
-		seriesFor(frame === 'ALL' ? allTimePath(portfolioValue) : portfolioSpark(portfolio, major($bank.cash.EUR)), frame)
+		seriesFor(frame === 'ALL' ? allTimePath(portfolioValue) : portfolioSpark(portfolio, major(cashMinor)), frame)
 	);
 	const live = $derived(scrub !== null ? points[scrub] : undefined);
 	const shownWorth = $derived(live ? live.value : netWorth);
@@ -154,7 +157,7 @@
 			<h2>Portfolio</h2>
 			<span class="num">{reveal(formatBalanceMinor(portfolioMinor), $bank.hideBalances)}</span>
 		</div>
-		<div class="wallet-row wallet-cash">
+		<div class="wallet-row">
 			<span class="wallet-asset">
 				<img src="/icons/euro_icon.svg" alt="" width="24" height="24" />
 			</span>
@@ -164,6 +167,18 @@
 			</span>
 			<span class="wallet-figures">
 				<span class="num">{reveal(formatAssetMinor($bank.cash.EUR), $bank.hideBalances)}</span>
+			</span>
+		</div>
+		<div class="wallet-row wallet-cash">
+			<span class="wallet-asset">
+				<img src="/icons/dollars_icon.svg" alt="" width="24" height="24" />
+			</span>
+			<span class="wallet-copy">
+				<span class="wallet-name">USD</span>
+				<span class="wallet-code">Cash · {reveal(`${rentBalance($bank, 'USD').toLocaleString('de-DE', { maximumFractionDigits: 2 })} USD`, $bank.hideBalances)}</span>
+			</span>
+			<span class="wallet-figures">
+				<span class="num">{reveal(formatAssetMinor(usdEuroMinor), $bank.hideBalances)}</span>
 			</span>
 		</div>
 		{#each portfolio as asset (asset.symbol)}

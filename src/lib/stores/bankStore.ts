@@ -41,10 +41,10 @@ export function createBank(deps: BankDependencies = browserDependencies) {
 		markRead: (id: string) => dispatch({ type: 'markRead', id }),
 		markAllRead: () => dispatch({ type: 'markAllRead' }),
 		addToApplePay: () => dispatch({ type: 'addToApplePay' }),
-		confirm: (payment: PaymentAction) => dispatch({
+		confirm: (payment: PaymentAction, nowMs = deps.now()) => dispatch({
 			type: 'confirm',
 			payment,
-			context: { nowMs: deps.now(), transactionId: deps.id(), notificationId: deps.id(), reference: deps.reference() }
+			context: { nowMs, transactionId: deps.id(), notificationId: deps.id(), reference: deps.reference() }
 		})
 	};
 }

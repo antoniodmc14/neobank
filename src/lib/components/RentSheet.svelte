@@ -1,17 +1,19 @@
 <script lang="ts">
+	import ArrowDownUp from 'lucide-svelte/icons/arrow-down-up';
 	import ChevronDown from 'lucide-svelte/icons/chevron-down';
+	import ChevronLeft from 'lucide-svelte/icons/chevron-left';
+	import Calendar from 'lucide-svelte/icons/calendar';
 	import CircleDollarSign from 'lucide-svelte/icons/circle-dollar-sign';
 	import Clock from 'lucide-svelte/icons/clock';
 	import FileText from 'lucide-svelte/icons/file-text';
 	import Info from 'lucide-svelte/icons/info';
-	import Repeat from 'lucide-svelte/icons/repeat';
 	import { onDestroy, untrack } from 'svelte';
-	import { formatAsset, formatAssetMinor, round2 } from '#lib/format';
+	import { dialogFocus } from '#lib/focusTrap';
+	import { formatAsset, formatAssetMinor, formatTransactionDate, round2 } from '#lib/format';
 	import { major, minor, minorInput, parseMinor } from '#lib/money';
 	import { rentAssetInfo, rentAssets, rentAvailableMinor, rentBalance, rentDebit, rentEuro, rentFromEuro, rentRate } from '#lib/rentFunding';
 	import { bank } from '#lib/stores/bankStore';
-	import RentFrequencySheet from '#lib/components/RentFrequency.svelte';
-	import type { PayDraft, RentAsset, RentDebit, RentSchedule } from '#lib/types';
+	import type { PayDraft, RentAsset, RentDebit } from '#lib/types';
 
 	let {
 		onclose,
@@ -23,26 +25,23 @@
 		onback?: () => void;
 	} = $props();
 
-	const quoteDuration = 20;
 	const slideThreshold = 0.85;
 
 	const percents = [0.1, 0.25, 0.5, 1];
 
 	const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
-	type Entry = { asset: RentAsset; side: 'eur' | 'token'; raw: string; repeat: boolean };
+	type Entry = { asset: RentAsset; side: 'eur' | 'token'; raw: string };
 	type Step =
 		| { kind: 'amount'; entry: Entry; error: string }
-		| { kind: 'frequency'; entry: Entry }
-		| { kind: 'review'; entry: Entry; debit: RentDebit; schedule: RentSchedule; expiresAt: number; error: string }
+		| { kind: 'review'; entry: Entry; debit: RentDebit; paidAtMs: number; error: string }
 		| { kind: 'complete'; debit: RentDebit };
 
 	let step = $state<Step>(untrack(() => ({
-		kind: 'amount', entry: { asset: draft.asset, side: 'eur', raw: '0', repeat: false }, error: ''
+		kind: 'amount', entry: { asset: draft.asset, side: 'token', raw: '0' }, error: ''
 	})));
 	let panel = $state<HTMLDivElement | null>(null);
 	let menu = $state(false);
-	let quoteClock = $state(0);
 	let slideX = $state(0);
 	let sliding = $state(false);
 	let slideTrack = $state<HTMLDivElement | null>(null);
@@ -58,19 +57,33 @@
 		return el.clientWidth > 0 ? el.getBoundingClientRect().width / el.clientWidth : 1;
 	}
 
-	const debit = $derived(step.kind === 'amount' || step.kind === 'frequency' ? debitFor(step.entry) : step.debit);
+	const debit = $derived(step.kind === 'amount' ? debitFor(step.entry) : step.debit);
 	const token = $derived(rentAssetInfo[debit.asset]);
 	const rate = $derived(rentRate(token.id));
 	const balance = $derived(rentBalance($bank, token.id));
 	const tokenAmount = $derived(major(debit.amountMinor));
 	const euroAmount = $derived(rentEuro(debit));
 	const done = $derived(step.kind === 'complete');
-	const review = $derived(step.kind === 'review');
-	const repeat = $derived(step.kind !== 'complete' && step.entry.repeat);
 	const error = $derived(step.kind === 'amount' || step.kind === 'review' ? step.error : '');
-	const seconds = $derived(step.kind === 'review' ? Math.max(0, Math.ceil((step.expiresAt - quoteClock) / 1000)) : 0);
-	const paying = $derived(
-		draft.payee.digits ? `Paying to ${draft.payee.mask} ${draft.payee.digits}` : `Paying to ${draft.payee.name}`
+	const paymentDate = $derived(
+		step.kind === 'review' ? formatTransactionDate({ kind: 'instant', epochMs: step.paidAtMs }) : ''
+	);
+	/** Which currency the keypad is typing into. The other side is the live equivalent. */
+	const side = $derived(step.kind === 'complete' ? 'token' : step.entry.side);
+	/** EUR is both the funding asset and the quote, so there is no pair to reverse. */
+	const paired = $derived(token.id !== 'EUR');
+	const primaryId = $derived(side === 'eur' ? 'EUR' : token.id);
+	const primaryInfo = $derived(rentAssetInfo[primaryId]);
+	const primaryAmount = $derived(side === 'eur' ? major(euroAmount) : tokenAmount);
+	const primaryBalance = $derived(rentBalance($bank, primaryId));
+	const equivalentAmount = $derived(side === 'eur' ? tokenAmount : major(euroAmount));
+	const equivalentId = $derived(side === 'eur' ? token.id : 'EUR');
+	/** Header subtitle under "Paying to": masked account when there is one, otherwise the payee name. */
+	const payeeLabel = $derived(
+		draft.payee.digits ? `${draft.payee.mask} ${draft.payee.digits}` : draft.payee.name
+	);
+	const payeeIcon = $derived(
+		draft.payee.icon === 'mail' ? '/icons/mail_icon.svg' : draft.payee.icon === 'any' ? '/icons/bank_icon.svg' : '/icons/balance_dollar.svg'
 	);
 
 	$effect(() => {
@@ -117,32 +130,60 @@
 		step.entry.raw = next === '' || next === ',' ? '0' : next;
 	}
 
+	/** Reverse which currency is primary. The payment still debits `entry.asset`. */
 	function swapSides() {
-		if (step.kind !== 'amount') return;
+		if (step.kind !== 'amount' || step.entry.asset === 'EUR') return;
 		const { entry } = step;
 		const next = entry.side === 'eur' ? debit.amountMinor : euroAmount;
 		entry.side = entry.side === 'eur' ? 'token' : 'eur';
 		entry.raw = minorInput(next);
+		menu = false;
 	}
 
 	function applyPercent(pct: number) {
 		if (step.kind !== 'amount') return;
 		step.error = '';
-		step.entry.side = 'token';
-		step.entry.raw = minorInput(rentAvailableMinor($bank, step.entry.asset, pct * 100));
+		const available = rentAvailableMinor($bank, step.entry.asset, pct * 100);
+		step.entry.raw = step.entry.side === 'eur'
+			? minorInput(rentEuro(rentDebit(step.entry.asset, available)))
+			: minorInput(available);
 		menu = false;
+	}
+
+	/** Keep the euro value when the funding asset changes, then rewrite `raw` in the active side. */
+	function convertEntryToAsset(entry: Entry, id: RentAsset): Entry {
+		const current = debitFor(entry);
+		const euro = current.amountMinor > 0 ? rentEuro(current) : minor(0);
+		if (id === 'EUR') {
+			return { asset: id, side: 'token', raw: euro > 0 ? minorInput(euro) : '0' };
+		}
+		if (entry.side === 'eur') {
+			return { asset: id, side: 'eur', raw: euro > 0 ? entry.raw : '0' };
+		}
+		if (euro <= 0) return { asset: id, side: 'token', raw: '0' };
+		return { asset: id, side: 'token', raw: minorInput(rentFromEuro(id, euro).amountMinor) };
+	}
+
+	function fundingError(next: RentDebit): string {
+		if (next.amountMinor > rentAvailableMinor($bank, next.asset)) {
+			return `Insufficient ${next.asset} balance`;
+		}
+		return '';
 	}
 
 	function pickToken(id: RentAsset) {
 		if (step.kind !== 'amount' && step.kind !== 'review') return;
 		const changed = id !== step.entry.asset;
-		step.entry.asset = id;
+		if (changed) step.entry = convertEntryToAsset(step.entry, id);
 		menu = false;
 		step.error = '';
-		if (step.kind === 'review' && changed) refreshQuote();
+		if (step.kind === 'review' && changed) {
+			step.debit = debitFor(step.entry);
+			step.error = fundingError(step.debit);
+		}
 	}
 
-	function askFrequency() {
+	function openReview() {
 		if (step.kind !== 'amount') return;
 		if (euroAmount <= 0) {
 			step.error = 'Enter an amount';
@@ -152,61 +193,35 @@
 			step.error = 'Maximum is 1.000.000 €';
 			return;
 		}
-		step = { kind: 'frequency', entry: step.entry };
-	}
-
-	function returnToAmount() {
-		if (step.kind === 'review') endDrag();
-		if (step.kind === 'frequency' || step.kind === 'review') step = { kind: 'amount', entry: step.entry, error: '' };
-	}
-
-	function setRepeat(value: boolean) {
-		if (step.kind === 'amount' || step.kind === 'frequency') step.entry.repeat = value;
-	}
-
-	function ordinal(day: number) {
-		const mod100 = day % 100;
-		if (mod100 >= 11 && mod100 <= 13) return `${day}th`;
-		if (day % 10 === 1) return `${day}st`;
-		if (day % 10 === 2) return `${day}nd`;
-		if (day % 10 === 3) return `${day}rd`;
-		return `${day}th`;
-	}
-
-	const repeatsLabel = $derived.by(() => {
-		if (step.kind !== 'review' || !step.schedule.repeat) return 'Once';
-		const schedule = step.schedule;
-		if (schedule.frequency === 'monthly') return `${ordinal(schedule.day)} of every month`;
-		return schedule.frequency === 'daily' ? 'Every day' : 'Every week';
-	});
-
-	function openQuote(entry: Entry, schedule: RentSchedule) {
+		const nextDebit = debitFor(step.entry);
+		const shortfall = fundingError(nextDebit);
+		if (shortfall) {
+			step.error = shortfall;
+			return;
+		}
 		endDrag();
 		stopSlideReset();
 		slideX = 0;
-		quoteClock = Date.now();
-		step = { kind: 'review', entry, debit: debitFor(entry), schedule, expiresAt: quoteClock + quoteDuration * 1000, error: '' };
-	}
-
-	function refreshQuote() {
-		if (step.kind === 'review') openQuote(step.entry, step.schedule);
-	}
-
-	function confirm(schedule: RentSchedule) {
-		if (step.kind !== 'frequency') return;
 		menu = false;
-		openQuote(step.entry, schedule);
+		step = { kind: 'review', entry: step.entry, debit: nextDebit, paidAtMs: Date.now(), error: '' };
+	}
+
+	function returnToAmount() {
+		if (step.kind !== 'review') return;
+		endDrag();
+		step = { kind: 'amount', entry: step.entry, error: '' };
 	}
 
 	function pay() {
 		if (step.kind !== 'review') return;
-		const { debit, schedule, expiresAt } = step;
+		const { debit } = step;
+		const paidAtMs = Date.now();
+		step.paidAtMs = paidAtMs;
 		const result = bank.confirm({
-			kind: 'rent', payment: { debit, payee: draft.payee, schedule, expiresAt }
-		});
+			kind: 'rent', payment: { debit, payee: draft.payee }
+		}, paidAtMs);
 		if (!result.ok) {
 			step.error = result.error;
-			quoteClock = Date.now();
 			slideX = 0;
 			return;
 		}
@@ -259,7 +274,7 @@
 	}
 
 	function slideDown(event: PointerEvent) {
-		if (!slideTrack || step.kind !== 'review' || Date.now() >= step.expiresAt || activePointer !== null || event.button !== 0) return;
+		if (!slideTrack || step.kind !== 'review' || activePointer !== null || event.button !== 0) return;
 		slideMax = Math.max(0, slideTrack.clientWidth - 36 - 8);
 		if (slideMax <= 0) return;
 		stopSlideReset();
@@ -304,20 +319,6 @@
 		releaseSlide();
 	}
 
-	$effect(() => {
-		if (step.kind !== 'review') return;
-		const deadline = step.expiresAt;
-		const update = () => {
-			quoteClock = Date.now();
-			if (quoteClock >= deadline && activePointer !== null) {
-				endDrag();
-				releaseSlide();
-			}
-		};
-		const timer = setInterval(update, 1000);
-		return () => clearInterval(timer);
-	});
-
 	onDestroy(() => {
 		if (resetFrame) cancelAnimationFrame(resetFrame);
 	});
@@ -338,15 +339,9 @@
 			if (event.key === 'Escape') returnToAmount();
 			return;
 		}
-		if (step.kind === 'frequency') {
-			if (event.key === 'Escape') returnToAmount();
-			else return;
-			event.preventDefault();
-			return;
-		}
 		if (event.key >= '0' && event.key <= '9') push(event.key);
 		else if (event.key === 'Backspace') back();
-		else if (event.key === 'Enter') askFrequency();
+		else if (event.key === 'Enter') openReview();
 		else if (event.key === 'Escape') {
 			if (menu) menu = false;
 			else dismiss();
@@ -359,6 +354,7 @@
 
 <div
 	bind:this={panel}
+	use:dialogFocus
 	class="pay absolute inset-x-0 top-0 bottom-[calc(78px+env(safe-area-inset-bottom))] z-30 flex flex-col overflow-hidden pt-[env(safe-area-inset-top)] text-[#F3F3F3] outline-none md:bottom-[78px] md:top-[47px] md:pt-0 bg-[#101010]"
 	role="dialog"
 	aria-modal="true"
@@ -395,24 +391,22 @@
 		</div>
 	{:else}
 		<header class="pay-top shrink-0">
-			<span aria-hidden="true"></span>
-			<span class="pay-recipient">
-				<img
-					src={draft.payee.icon === 'mail' ? '/icons/mail_icon.svg' : draft.payee.icon === 'any' ? '/icons/bank_icon.svg' : '/icons/balance_dollar.svg'}
-					alt=""
-					width="16"
-					height="16"
-					class="pay-recipient-icon"
-					class:pay-mark-dark={draft.payee.icon === 'bank'}
-					draggable="false"
-				/>
-				<span class="pay-recipient-text">
-					<span class="pay-recipient-label">{paying}</span>
-				</span>
-			</span>
-			<button type="button" class="pay-close press" aria-label="Close" onclick={dismiss}>
-				<img src="/icons/close_icon.svg" alt="" width="22" height="22" draggable="false" />
+			<button
+				type="button"
+				class="pay-back press"
+				aria-label="Back"
+				onclick={step.kind === 'amount' ? dismiss : returnToAmount}
+			>
+				<ChevronLeft size={22} strokeWidth={1.75} />
 			</button>
+			<h1 class="pay-title">
+				<span>Paying to</span>
+				<span class="pay-title-sub">
+					<img src={payeeIcon} alt="" width="14" height="14" draggable="false" />
+					<span class="pay-title-text">{payeeLabel}</span>
+				</span>
+			</h1>
+			<span aria-hidden="true"></span>
 		</header>
 
 		{#if step.kind === 'review'}
@@ -463,14 +457,6 @@
 				</div>
 
 				<section class="pay-summary" aria-label="Payment summary">
-					<div class="pay-summary-head">
-						<span class="pay-summary-title">Summary Valid For</span>
-						<span class="pay-summary-badge">
-							<span class="pay-summary-badge-sizer" aria-hidden="true">00 Sec</span>
-							<span class="pay-summary-badge-sizer" aria-hidden="true">Expired</span>
-							<span>{seconds === 0 ? 'Expired' : `${seconds} Sec`}</span>
-						</span>
-					</div>
 					<div class="pay-summary-body">
 					<div class="pay-sum-row">
 						<span class="pay-sum-label">
@@ -496,10 +482,10 @@
 					</div>
 					<div class="pay-sum-row">
 						<span class="pay-sum-label">
-							<Repeat size={14} strokeWidth={1.75} />
-							Repeats
+							<Calendar size={14} strokeWidth={1.75} />
+							Date
 						</span>
-						<span class="pay-sum-value">{repeatsLabel}</span>
+						<span class="pay-sum-value">{paymentDate}</span>
 					</div>
 					</div>
 				</section>
@@ -508,14 +494,6 @@
 					{#if error}
 						<p class="pay-error" role="alert">{error}</p>
 					{/if}
-					{#if seconds === 0}
-						<button type="button" class="pay-slide w-full" onclick={refreshQuote}>
-							<span class="pay-slide-label">Refresh quote</span>
-							<span class="pay-slide-handle">
-								<img src="/icons/slide_icon.svg" alt="" width="11" height="11" draggable="false" />
-							</span>
-						</button>
-					{:else}
 					<div
 						class="pay-slide"
 						class:is-dragging={sliding}
@@ -525,14 +503,14 @@
 						aria-valuemin="0"
 						aria-valuemax="100"
 						aria-valuenow={slideMax === 0 ? 0 : Math.round((slideX / slideMax) * 100)}
-						aria-label="Slide to pay"
+						aria-label="Slide to continue"
 						onpointerdown={slideDown}
 						onpointermove={slideMove}
 						onpointerup={slideUp}
 						onpointercancel={cancelSlide}
 						onlostpointercapture={cancelSlide}
 						onkeydown={(event) => {
-							if (!slideTrack || step.kind !== 'review' || activePointer !== null || Date.now() >= step.expiresAt) return;
+							if (!slideTrack || step.kind !== 'review' || activePointer !== null) return;
 							slideMax = Math.max(0, slideTrack.clientWidth - 36 - 8);
 							if (slideMax <= 0) return;
 							if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') stopSlideReset();
@@ -550,7 +528,7 @@
 						}}
 					>
 						<span class="pay-slide-label" style:opacity={slideMax === 0 ? 1 : 1 - slideX / Math.max(slideMax, 1)}>
-							Slide to pay
+							Slide to continue
 						</span>
 						<span
 							class="pay-slide-handle"
@@ -560,81 +538,82 @@
 							<img src="/icons/slide_icon.svg" alt="" width="11" height="11" draggable="false" />
 						</span>
 					</div>
-					{/if}
 				</div>
 			</div>
 		{:else}
-		<div class="pay-body shrink-0">
-			<div class="pay-token-wrap">
-				<button
-					type="button"
-					class="pay-token press"
-					aria-haspopup="listbox"
-					aria-expanded={menu}
-					onclick={() => (menu = !menu)}
-				>
-					<img src={token.src} alt="" width="22" height="22" class="pay-token-icon" draggable="false" />
-					<span class="pay-token-label">{token.label}</span>
-					<span class="pay-chevron" class:is-open={menu}>
-						<ChevronDown size={16} strokeWidth={2} />
-					</span>
-				</button>
-				{#if menu}
-					<div class="pay-menu" role="listbox" aria-label="Payment token">
-						{#each rentAssets as item (item.id)}
+		<div class="pay-main">
+			<div class="pay-stage" class:has-flip={paired}>
+				<div class="pay-card">
+					<p class="pay-figure">
+						<span class="num">{units(primaryAmount)}</span><span class="pay-caret" aria-hidden="true"></span>
+					</p>
+					{#if side === 'eur' && paired}
+						<span class="pay-pill is-static">
+							<img src={primaryInfo.src} alt="" width="22" height="22" draggable="false" />
+							<span>EUR</span>
+						</span>
+					{:else}
+						<div class="pay-pick">
 							<button
 								type="button"
-								class="pay-option press"
-								role="option"
-								aria-selected={item.id === token.id}
-								onclick={() => pickToken(item.id)}
+								class="pay-pill press"
+								aria-haspopup="listbox"
+								aria-expanded={menu}
+								onclick={() => (menu = !menu)}
 							>
-								<img src={item.src} alt="" width="20" height="20" draggable="false" />
-								<span>{item.label}</span>
+								<img src={primaryInfo.src} alt="" width="22" height="22" draggable="false" />
+								<span>{primaryId}</span>
+								<span class="pay-chevron" class:is-open={menu}>
+									<ChevronDown size={14} strokeWidth={1.75} />
+								</span>
 							</button>
-						{/each}
-					</div>
+							{#if menu}
+								<div class="pay-menu pay-menu-end" role="listbox" aria-label="Payment token">
+									{#each rentAssets as item (item.id)}
+										<button
+											type="button"
+											class="pay-option press"
+											role="option"
+											aria-selected={item.id === token.id}
+											onclick={() => pickToken(item.id)}
+										>
+											<img src={item.src} alt="" width="20" height="20" draggable="false" />
+											<span>{item.label}</span>
+										</button>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
+				</div>
+				{#if paired}
+					<button type="button" class="pay-flip" aria-label="Reverse conversion" onclick={swapSides}>
+						<ArrowDownUp size={16} strokeWidth={1.75} />
+					</button>
 				{/if}
 			</div>
 
-			<p class="pay-euro num">{formatAssetMinor(euroAmount)}</p>
-			<button type="button" class="pay-swap press" aria-label="Swap amount" onclick={swapSides}>
-				<img src="/icons/directional_arrows.svg" alt="" width="15" height="21" draggable="false" />
-			</button>
-			<p class="pay-token-amount num">{units(tokenAmount)} {token.id}</p>
+			{#if paired}
+				<p class="pay-equivalent">
+					<span aria-hidden="true">≈</span>
+					<span class="num">{units(equivalentAmount)}</span>
+					<span>{equivalentId}</span>
+				</p>
+			{/if}
+
 			<p class="pay-balance">
 				<span class="pay-balance-text">
 					<span>Balance</span>
-					<span class="num">{units(balance)} {token.id}</span>
+					<span class="num">{units(primaryBalance)} {primaryId}</span>
 				</span>
 			</p>
-		</div>
-
-		<div class="pay-spacer"></div>
-
-		<div class="pay-repeat shrink-0">
-			<p class="pay-repeat-label">Repeat Payment</p>
-			<button
-				type="button"
-				class="pay-switch press"
-				role="switch"
-				aria-checked={repeat}
-				aria-label="Repeat Payment"
-				onclick={() => setRepeat(!repeat)}
-			>
-				<span class="pay-switch-track" class:is-on={repeat}>
-					<span class="pay-switch-thumb"></span>
-				</span>
-			</button>
-		</div>
-
-		<div class="pay-actions shrink-0">
-			<div class="pay-continue-wrap">
-				<button type="button" class="pay-continue press" onclick={askFrequency}>Continue</button>
-			</div>
 			{#if error}
 				<p class="pay-error" role="alert">{error}</p>
 			{/if}
+
+			<div class="pay-spacer"></div>
+
+			<button type="button" class="pay-continue press" onclick={openReview}>Continue</button>
 
 			<div class="pay-percents">
 				{#each percents as pct (pct)}
@@ -648,25 +627,22 @@
 					</button>
 				{/each}
 			</div>
+		</div>
 
-			<div class="pay-keys">
+		<div class="keypad">
 			{#each keys as key (key)}
-				<button type="button" class="pay-key key-face" onclick={() => push(key)}>
-					<span class="pay-key-label">{key}</span>
+				<button type="button" class="keypad-key key-face" onclick={() => push(key)}>
+					<span class="keypad-key-label">{key}</span>
 				</button>
 			{/each}
 			<span aria-hidden="true"></span>
-			<button type="button" class="pay-key key-face" onclick={() => push('0')}>
-				<span class="pay-key-label">0</span>
+			<button type="button" class="keypad-key key-face" onclick={() => push('0')}>
+				<span class="keypad-key-label">0</span>
 			</button>
-			<button type="button" class="pay-key key-face" aria-label="Delete" onclick={back}>
+			<button type="button" class="keypad-key key-face" aria-label="Delete" onclick={back}>
 				<img src="/icons/borrar_icon.svg" alt="" width="26" height="20" draggable="false" />
 			</button>
-			</div>
 		</div>
-		{/if}
-		{#if step.kind === 'frequency'}
-			<RentFrequencySheet bind:repeat={() => repeat, setRepeat} oncontinue={confirm} ondismiss={returnToAmount} />
 		{/if}
 	{/if}
 </div>
@@ -676,6 +652,11 @@
 		font-family: 'Founders Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 		font-weight: 400;
 		font-synthesis: none;
+		/* Amount-step tokens follow the original Swap screen. Review still uses the outlined pills. */
+		--pay-surface: #101010;
+		--pay-outline: #7b7b7b;
+		--pay-ink: #c8c8c8;
+		--pay-line: rgba(49, 49, 49, 0.28);
 	}
 
 	.pay-done {
@@ -833,88 +814,207 @@
 		}
 	}
 
+	/* Header: same grid as the Swap screen (back · title · control). */
 	.pay-top {
 		display: grid;
-		grid-template-columns: 44px minmax(0, 1fr) 44px;
+		grid-template-columns: 96px minmax(0, 1fr) 96px;
 		align-items: center;
-		padding: 8px 8px 0;
+		padding: 4px 8px 0;
 	}
 
-	.pay-recipient {
-		display: inline-flex;
-		width: fit-content;
-		min-width: 0;
-		max-width: 100%;
-		height: 20.2px;
-		align-items: center;
-		justify-self: center;
-		gap: 10px;
-		border-radius: 999px;
-		background: #f3f3f3;
-		padding: 0 8px 0 6px;
-		color: #101010;
-	}
-
-	.pay-recipient-text {
-		display: block;
-		min-width: 0;
-		overflow: hidden;
-		line-height: 1;
-		transform: translateY(0.5px);
-	}
-
-	.pay-recipient-icon {
-		display: block;
-		width: 16px;
-		height: 16px;
-		flex-shrink: 0;
-	}
-
-	.pay-mark-dark {
-		filter: brightness(0);
-	}
-
-	.pay-recipient-label {
-		display: block;
-		overflow: hidden;
-		font-size: 13px;
-		letter-spacing: 0.01em;
-		line-height: 1.35;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.pay-close {
+	.pay-back {
 		display: grid;
 		width: 44px;
 		height: 44px;
-		min-width: 44px;
-		min-height: 44px;
-		justify-self: end;
 		place-items: center;
 		border: 0;
 		background: transparent;
 		padding: 0;
+		color: #f3f3f3;
 	}
 
-	.pay-body {
+	.pay-title {
 		display: flex;
+		min-width: 0;
 		flex-direction: column;
 		align-items: center;
-		padding: 12px 16px 0;
+		gap: 3px;
+		margin: 0;
+		color: #f3f3f3;
+		font-size: 16px;
+		font-weight: 500;
+		letter-spacing: 0.01em;
+		line-height: 1.05;
+		text-align: center;
+	}
+
+	.pay-title-sub {
+		display: flex;
+		max-width: 100%;
+		align-items: center;
+		gap: 5px;
+		color: #c8c8c8;
+		font-size: 12px;
+		font-weight: 400;
+	}
+
+	.pay-title-sub img {
+		display: block;
+		width: 14px;
+		height: 14px;
+		flex: none;
+	}
+
+	.pay-title-text {
+		display: block;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		transform: translateY(1px);
+	}
+
+	.pay-main {
+		display: flex;
+		min-height: 0;
+		flex: 1;
+		flex-direction: column;
+		padding: 22px 16px 0;
+	}
+
+	.pay-stage {
+		position: relative;
+	}
+
+	.pay-stage.has-flip {
+		padding-bottom: 16px;
+	}
+
+	.pay-card {
+		display: flex;
+		min-height: 76px;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		border: 1px solid var(--pay-line);
+		border-radius: 10px;
+		background: #101010;
+		padding: 14px 12px 14px 18px;
+	}
+
+	.pay-figure {
+		display: flex;
+		min-width: 0;
+		align-items: center;
+		margin: 0;
+		color: #f3f3f3;
+		font-size: 37px;
+		font-weight: 400;
+		letter-spacing: -0.03em;
+		line-height: 1;
+		white-space: nowrap;
+	}
+
+	.pay-caret {
+		width: 1.5px;
+		height: 0.82em;
+		flex: none;
+		margin-left: 3px;
+		background: #f3f3f3;
+		animation: pay-caret 1.05s steps(1) infinite;
+	}
+
+	@keyframes pay-caret {
+		50% {
+			opacity: 0;
+		}
+	}
+
+	.pay-pick {
+		position: relative;
+		flex: none;
+	}
+
+	.pay-pill {
+		display: inline-flex;
+		height: 36px;
+		align-items: center;
+		gap: 6px;
+		border: 1px solid var(--pay-line);
+		border-radius: 999px;
+		background: #101010;
+		padding: 0 10px 0 6px;
+		color: #f3f3f3;
+		font: inherit;
+		font-size: 14px;
+		font-weight: 500;
+		letter-spacing: 0.01em;
+	}
+
+	.pay-pill.is-static {
+		padding-right: 12px;
+	}
+
+	.pay-pill > span:not(.pay-chevron) {
+		display: block;
+		transform: translateY(2px);
+	}
+
+	.pay-pill :global(svg) {
+		color: #c8c8c8;
+	}
+
+	.pay-pill img {
+		display: block;
+		width: 22px;
+		height: 22px;
+		flex: none;
+	}
+
+	.pay-flip {
+		position: absolute;
+		left: 50%;
+		bottom: 16px;
+		z-index: 1;
+		display: grid;
+		width: 32px;
+		height: 32px;
+		place-items: center;
+		transform: translate(-50%, 50%);
+		border: 1px solid var(--pay-line);
+		border-radius: 999px;
+		background: #101010;
+		padding: 0;
+		color: #f3f3f3;
+	}
+
+	.pay-flip::before {
+		content: '';
+		position: absolute;
+		width: 44px;
+		height: 44px;
+	}
+
+	.pay-equivalent {
+		display: flex;
+		align-items: baseline;
+		justify-content: center;
+		gap: 6px;
+		margin: 10px 0 0;
+		color: #c8c8c8;
+		font-size: 14px;
+		letter-spacing: 0.01em;
+		line-height: 1;
+	}
+
+	.pay-equivalent .num {
+		color: #f3f3f3;
+		letter-spacing: -0.03em;
 	}
 
 	.pay-spacer {
-		flex: 1;
-		min-height: 8px;
-	}
-
-	.pay-actions {
-		display: flex;
-		width: 100%;
-		flex-direction: column;
-		align-items: center;
-		margin-top: 8px;
+		flex: 1 1 auto;
+		min-height: 12px;
 	}
 
 	.pay-token-wrap {
@@ -924,14 +1024,15 @@
 	.pay-token {
 		position: relative;
 		display: inline-flex;
-		height: 30px;
+		height: 35px;
 		align-items: center;
 		gap: 8px;
 		border: 0;
 		border-radius: 999px;
-		background: #f3f3f3;
+		background: var(--pay-surface);
+		box-shadow: inset 0 0 0 1px var(--pay-outline);
 		padding: 0 8px;
-		color: #101010;
+		color: var(--pay-ink);
 		font: inherit;
 		font-size: 16px;
 		letter-spacing: 0.01em;
@@ -958,10 +1059,11 @@
 		display: inline-flex;
 		align-items: center;
 		line-height: 1;
-		transform: translateY(0.5px);
+		transform: translateY(2.75px);
 	}
 
 	.pay-token-review {
+		height: 30px; /* review step keeps its original pill height */
 		font-size: 15px;
 	}
 
@@ -992,7 +1094,7 @@
 		overflow: hidden;
 		transform: translateX(-50%);
 		border-radius: 10px;
-		border: 1px solid rgba(49, 49, 49, 0.28);
+		border: 1px solid var(--pay-line);
 		background: #101010;
 	}
 
@@ -1017,59 +1119,26 @@
 		background: #2a2a2a;
 	}
 
-	.pay-euro {
-		margin: 10px 0 0;
-		color: #f3f3f3;
-		font-size: 37px;
-		letter-spacing: -0.03em;
-		line-height: 1;
-	}
-
-	.pay-swap {
-		position: relative;
-		display: grid;
-		width: 15px;
-		height: 21px;
-		margin: 4px 0 4px;
-		place-items: center;
-		border: 0;
-		background: transparent;
-		padding: 0;
-	}
-
-	.pay-swap::after {
-		content: '';
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		width: 44px;
-		height: 44px;
-		transform: translate(-50%, -50%);
-	}
-
-	.pay-swap img {
-		display: block;
-		width: 15px;
-		height: 21px;
-	}
-
-	.pay-token-amount {
-		margin: 8px 0 0;
-		color: #f3f3f3;
-		font-size: 16px;
-		letter-spacing: -0.03em;
-		line-height: 1.2;
+	/* Token menu opened from a card pill: right-aligned under it, like the Swap menus. */
+	.pay-menu-end {
+		left: auto;
+		right: 0;
+		min-width: 132px;
+		transform: none;
 	}
 
 	.pay-balance {
 		display: inline-flex;
-		height: 20.2px;
+		height: 25.2px;
 		align-items: center;
+		align-self: center;
+		flex: none;
 		margin: 12px 0 0;
 		border-radius: 999px;
-		background: #f3f3f3;
+		background: var(--pay-surface);
+		box-shadow: inset 0 0 0 1px var(--pay-outline);
 		padding: 0 12px;
-		color: #5c5c5c;
+		color: var(--pay-ink);
 		font-family: 'Founders Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 		font-size: 12px;
 		font-weight: 500;
@@ -1084,83 +1153,21 @@
 		gap: 8px;
 		font-family: inherit;
 		line-height: 1;
-		transform: translateY(0.5px);
+		transform: translateY(3.25px);
 	}
 
 	.pay-balance .num {
-		color: #101010;
-		font-weight: 400;
-	}
-
-	.pay-repeat {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		padding-left: 3px;
-	}
-
-	.pay-repeat-label {
-		margin: 0;
 		color: #f3f3f3;
-		font-size: 14px;
-		letter-spacing: 0.01em;
-		line-height: 1;
-	}
-
-	.pay-switch {
-		display: grid;
-		width: 44px;
-		height: 44px;
-		min-width: 44px;
-		min-height: 44px;
-		flex: none;
-		place-items: center;
-		border: 0;
-		background: transparent;
-		padding: 0;
-	}
-
-	.pay-switch-track {
-		position: relative;
-		width: 38px;
-		height: 19px;
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.18);
-	}
-
-	.pay-switch-track.is-on {
-		background: #f3f3f3;
-	}
-
-	.pay-switch-thumb {
-		position: absolute;
-		top: 50%;
-		left: 2px;
-		width: 14px;
-		height: 14px;
-		border-radius: 999px;
-		background: #f3f3f3;
-		transform: translateY(-50%);
-		transition: transform 160ms ease;
-	}
-
-	.pay-switch-track.is-on .pay-switch-thumb {
-		background: #101010;
-		transform: translate(20px, -50%);
-	}
-
-	.pay-continue-wrap {
-		display: flex;
-		width: 100%;
-		justify-content: center;
-		padding: 0 16px;
+		font-weight: 400;
 	}
 
 	.pay-continue {
 		position: relative;
 		width: min(271px, 100%);
 		height: 36px;
+		align-self: center;
+		flex: none;
+		margin: 0 0 12px;
 		border: 0;
 		border-radius: 999px;
 		background: #f3f3f3;
@@ -1181,30 +1188,28 @@
 	}
 
 	.pay-error {
-		margin: 8px 0 0;
+		margin: 10px 0 0;
 		color: #fb7185;
 		font-size: 12px;
 		letter-spacing: 0.01em;
+		text-align: center;
 	}
 
 	.pay-percents {
 		display: flex;
-		width: 100%;
-		justify-content: center;
-		gap: 12px;
-		margin-top: 8px;
+		gap: 8px;
 		margin-bottom: 8px;
 	}
 
 	.pay-percent {
 		position: relative;
-		width: 47px;
 		height: 22px;
-		flex: none;
+		flex: 1;
 		border: 0;
 		border-radius: 999px;
-		background: #f3f3f3;
-		color: #101010;
+		background: #101010;
+		box-shadow: inset 0 0 0 1px #7b7b7b;
+		color: #c8c8c8;
 		font: inherit;
 		font-size: 11px;
 		font-weight: 400;
@@ -1229,57 +1234,9 @@
 	}
 
 	.pay-percent[aria-pressed='true'] {
-		background: #2a2a2a;
+		background: #1a1a1a;
 		color: #f3f3f3;
-	}
-
-	.pay-keys {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 7px;
-		width: 100%;
-		padding: 4px 16px 16px;
-	}
-
-	.pay-key {
-		--key-press-tint: #dfdfdf;
-		position: relative;
-		display: flex;
-		height: 27px;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		border: 0;
-		border-radius: 5px;
-		background: #f3f3f3;
-		color: #101010;
-		font: inherit;
-		font-size: 19px;
-		letter-spacing: 0.01em;
-		line-height: 1;
-	}
-
-	.pay-key-label {
-		display: block;
-		line-height: 1;
-		transform: translateY(4px);
-	}
-
-	/* Hit area tiles the grid exactly (27px key + 7px gap = 34px pitch): a taller zone would
-	   overlap the neighbouring row and the later key would steal taps on touch devices. */
-	.pay-key::before {
-		content: '';
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: -3.5px;
-		bottom: -3.5px;
-	}
-
-	.pay-key img {
-		display: block;
-		width: 26px;
-		height: 20px;
+		box-shadow: inset 0 0 0 1px #a9d4ff;
 	}
 
 	.pay-review {
@@ -1341,49 +1298,8 @@
 		background: #101010;
 	}
 
-	.pay-summary-head {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		border-bottom: 1px solid #000000;
-		padding: 16px 16px 14px;
-		color: #c8c8c8;
-		font-size: 13px;
-		font-weight: 400;
-		letter-spacing: 0.01em;
-	}
-
-	.pay-summary-title,
-	.pay-summary-badge span {
-		display: inline-block;
-		transform: translateY(2.5px);
-	}
-
-	.pay-summary-badge span {
-		grid-area: 1 / 1;
-		white-space: nowrap;
-	}
-
-	.pay-summary-badge-sizer {
-		visibility: hidden;
-	}
-
 	.pay-summary-body {
-		padding: 10px 16px 16px;
-	}
-
-	.pay-summary-badge {
-		display: inline-grid;
-		height: 20px;
-		place-items: center;
-		border-radius: 999px;
-		background: #2a2a2a;
-		padding: 0 8px;
-		color: #f3f3f3;
-		font-size: 13px;
-		font-variant-numeric: tabular-nums;
-		font-weight: 500;
+		padding: 16px;
 	}
 
 	.pay-sum-row {
@@ -1418,7 +1334,7 @@
 	}
 
 	.pay-sum-value.is-quote {
-		color: #3ddc84;
+		color: #05ad61;
 	}
 
 	.pay-slide-wrap {

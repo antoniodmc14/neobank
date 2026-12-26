@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { IChartApi, ISeriesApi, MouseEventParams, Time, UTCTimestamp } from 'lightweight-charts';
 	import { onMount } from 'svelte';
+	import { prefersReducedMotion } from '#lib/motion';
 	import type { PricePoint } from '#lib/priceSeries';
 
 	let {
@@ -140,7 +141,7 @@
 			return;
 		}
 		paint(series, up);
-		if (!alive || pressed || displayed.length === 0) {
+		if (!alive || pressed || displayed.length === 0 || prefersReducedMotion()) {
 			cancelMorph();
 			show(series, api, next);
 			return;

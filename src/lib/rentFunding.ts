@@ -51,3 +51,8 @@ export function rentFromEuro(asset: RentAsset, euroMinor: Minor<'EUR'>): RentDeb
 export function rentEuro(debit: RentDebit): Minor<'EUR'> {
 	return minor(Number(roundRatio(BigInt(debit.amountMinor) * scaledRate(debit.asset), quoteScale)));
 }
+
+/** EUR cash plus USD cash converted at the prototype quote. */
+export function cashEuroMinor(state: BankState): Minor<'EUR'> {
+	return minor(state.cash.EUR + rentEuro(rentDebit('USD', state.cash.USD)));
+}

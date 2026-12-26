@@ -103,12 +103,7 @@ export interface NotificationItem {
 	unread: boolean;
 }
 
-export type RentFrequency = 'daily' | 'monthly' | 'weekly';
 export type RentAsset = 'EUR' | 'USD' | 'USDC' | 'USDT';
-export type RentSchedule =
-	| { repeat: false }
-	| { repeat: true; frequency: 'daily' | 'weekly' }
-	| { repeat: true; frequency: 'monthly'; day: number };
 
 export interface RentPayee {
 	id: string;
@@ -131,12 +126,9 @@ export type RentDebit = {
 export interface RentPlan {
 	debit: RentDebit;
 	payee: RentPayee;
-	schedule: RentSchedule;
 }
 
-export interface RentPayment extends RentPlan {
-	expiresAt: number;
-}
+export type RentPayment = RentPlan;
 
 export interface BankState {
 	tab: Tab;

@@ -1,7 +1,7 @@
 import { isMinor, minor, roundRatio, type Minor } from './money.ts';
 import { buyPosition, debitPosition } from './positions.ts';
 import { rentAssets, rentAvailableMinor, rentEuro } from './rentFunding.ts';
-import type { ActionResult, BankAction, BankState, PaymentAction, RentPlan, RentSchedule, Transaction } from './types.ts';
+import type { ActionResult, BankAction, BankState, PaymentAction, RentPlan, Transaction } from './types.ts';
 
 const maximumMinor = 100_000_000;
 const limitMinMinor = 25_000;
@@ -62,27 +62,14 @@ function spendEuro(state: BankState, amountMinor: Minor) {
 	};
 }
 
-function validSchedule(schedule: RentSchedule): boolean {
-	if (schedule?.repeat === false) return true;
-	if (schedule?.repeat !== true) return false;
-	switch (schedule.frequency) {
-		case 'daily':
-		case 'weekly': return true;
-		case 'monthly': return Number.isInteger(schedule.day) && schedule.day >= 1 && schedule.day <= 31;
-		default: return false;
-	}
-}
-
 function confirm(state: BankState, payment: PaymentAction, context: ActivityContext): Transition {
 	const amountMinor = payment.kind === 'rent' ? payment.payment?.debit?.amountMinor : payment.amountMinor;
 	if (!isMinor(amountMinor) || amountMinor <= 0) return rejected(state, 'Enter a valid amount');
 
 	if (payment.kind === 'rent') {
-		const { debit, payee, schedule, expiresAt } = payment.payment;
-		if (!Number.isFinite(expiresAt) || context.nowMs >= expiresAt) return rejected(state, 'Quote expired. Refresh to pay.');
+		const { debit, payee } = payment.payment;
 		if (!rentAssets.some(({ id }) => id === debit.asset)) return rejected(state, 'Select a funding asset');
 		if (!payee?.id || typeof payee.name !== 'string' || !payee.name.trim()) return rejected(state, 'Select a payee');
-		if (!validSchedule(schedule)) return rejected(state, 'Select a valid payment schedule');
 		const euroMinor = rentEuro(debit);
 		if (euroMinor > maximumMinor) return rejected(state, 'Maximum is 1.000.000 €');
 		if (debit.amountMinor > rentAvailableMinor(state, debit.asset)) {
@@ -106,15 +93,19 @@ function confirm(state: BankState, payment: PaymentAction, context: ActivityCont
 				};
 				break;
 		}
+		patch = {
+			...patch,
+			spendingPowerMinor: minor(Math.max(0, state.spendingPowerMinor - euroMinor))
+		};
 
-		const rent: RentPlan = { debit: { ...debit }, payee: { ...payee }, schedule: { ...schedule } };
+		const rent: RentPlan = { debit: { ...debit }, payee: { ...payee } };
 		return postActivity(state, { ...patch, rent }, {
 			brand: 'rent',
 			title: 'Rent payment',
 			amountMinor: euroMinor,
 			direction: 'out',
 			channel: 'Account',
-			detail: `Paid ${payee.name} in ${debit.asset}.${schedule.repeat ? ' Recurrence saved for this demo only.' : ''}`,
+			detail: `Paid ${payee.name} in ${debit.asset}.`,
 			rent
 		}, context);
 	}

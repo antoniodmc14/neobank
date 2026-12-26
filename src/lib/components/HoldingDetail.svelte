@@ -100,7 +100,7 @@
 	<p class="num mt-5 whitespace-nowrap text-[32px] leading-none">
 		{reveal(formatAsset(shownPrice), hidden)}
 	</p>
-	<p class="mt-2 whitespace-nowrap text-[13px] tracking-[0.01em] {up ? 'text-[#22C55E]' : 'text-[#FB7185]'}">
+	<p class="mt-2 whitespace-nowrap text-[13px] tracking-[0.01em] {up ? 'text-[#05AD61]' : 'text-[#FB7185]'}">
 		{reveal(`${formatMove(shownMove.absolute)} (${formatChange(shownMove.percent)})`, hidden)}
 	</p>
 	<p class="mt-1 h-4 text-[12px] leading-none text-[#A1A1AA]">
@@ -143,13 +143,13 @@
 				</dd>
 			</div>
 		</dl>
-		<div class="sheet-actions">
-			<button type="button" class="sheet-done press" onclick={onbuy}>Buy</button>
-			<button type="button" class="sheet-done is-outline press" onclick={onsell}>Sell</button>
+		<div class="holding-actions">
+			<button type="button" class="holding-go is-buy press" onclick={onbuy}><span>Buy</span></button>
+			<button type="button" class="holding-go press" onclick={onsell}><span>Sell</span></button>
 		</div>
 	{:else}
-		<button type="button" class="sheet-done press" onclick={onbuy}>
-			Buy {asset.symbol}
+		<button type="button" class="holding-go is-buy is-solo press" onclick={onbuy}>
+			<span>Buy {asset.symbol}</span>
 		</button>
 	{/if}
 </div>
@@ -229,5 +229,55 @@
 
 	.holding-metrics dd.is-down {
 		color: #fb7185;
+	}
+
+	.holding-actions {
+		display: flex;
+		gap: 12px;
+		margin-top: 16px;
+	}
+
+	.holding-go {
+		position: relative;
+		display: inline-flex;
+		height: 26px;
+		flex: 1 1 0;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid #7b7b7b;
+		border-radius: 999px;
+		background: #101010;
+		padding: 0 14px;
+		color: #c8c8c8;
+		font: inherit;
+		font-size: 14px;
+		font-weight: 400;
+		letter-spacing: 0.01em;
+	}
+
+	.holding-go.is-buy {
+		border-color: transparent;
+		background: #f3f3f3;
+		color: #101010;
+	}
+
+	.holding-go.is-solo {
+		width: 100%;
+		margin-top: 16px;
+	}
+
+	.holding-go span {
+		display: block;
+		transform: translateY(2px);
+	}
+
+	.holding-go::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 50%;
+		height: 44px;
+		transform: translateY(-50%);
 	}
 </style>

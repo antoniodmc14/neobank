@@ -1,5 +1,5 @@
 <div
-	class="relative z-20 flex h-[47px] shrink-0 items-center justify-between bg-[#000000] px-6 text-[15px] text-[#F3F3F3]"
+	class="status-bar relative z-20 flex h-[47px] shrink-0 items-center justify-between bg-[#000000] px-6 text-[15px] text-[#F3F3F3]"
 	aria-hidden="true"
 >
 	<span class="num">9:41</span>
@@ -41,3 +41,27 @@
 		</svg>
 	</span>
 </div>
+
+<style>
+	/*
+	 * Soft depth shadow under the status bar, lighter than the filter bar's. Out of flow, so the
+	 * 47px height is untouched, and click-through. While the filter bar is pinned it sits exactly
+	 * under this shadow and paints over it (same z-index, later in the DOM), so the two never add
+	 * up into a dark band; the shadow only shows over the content scrolling beneath the status bar.
+	 */
+	.status-bar::after {
+		content: '';
+		position: absolute;
+		top: 100%;
+		left: 0;
+		right: 0;
+		height: 8px;
+		background: linear-gradient(
+			to bottom,
+			rgba(0, 0, 0, 0.2) 0%,
+			rgba(0, 0, 0, 0.1) 45%,
+			rgba(0, 0, 0, 0) 100%
+		);
+		pointer-events: none;
+	}
+</style>
